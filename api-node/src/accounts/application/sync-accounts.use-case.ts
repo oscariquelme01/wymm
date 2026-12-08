@@ -91,11 +91,10 @@ export default class SyncAccountsUseCase {
     // Simple way to get 24 hours ago at midnight
     const yesterday = new Date(today.setHours(0, 0, 0, 0) - 86400000);
 
-    const response = await this.bankingProvider.getTransactions(
+    const transactions = await this.bankingProvider.getTransactions(
       account.externalId,
       ...(fullSync ? [] : [yesterday, new Date()])
     );
-    const transactions = response.transactionData
 
     this.logger.debug(`Found ${transactions.length} transactions`)
 

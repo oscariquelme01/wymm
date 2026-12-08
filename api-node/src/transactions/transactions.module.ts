@@ -10,10 +10,9 @@ import { UpdateTransactionUseCase } from './application/update-transaction.use-c
 import { TypeORMTransactionCategorizationRepository } from './infrastructure/typeorm-transactions-categorization.repository'
 import TransactionsCategorizationSchema from './infrastructure/typeorm-transactions-categorization.schema'
 import StoreTransactionsUseCase from './application/store-transactions.use-case'
-import { QueuesModule } from 'src/queues/queues.module'
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TransactionsSchema, TransactionsCategorizationSchema]), QueuesModule],
+  imports: [TypeOrmModule.forFeature([TransactionsSchema, TransactionsCategorizationSchema])],
   controllers: [TransactionsController],
   providers: [
     StoreTransactionsUseCase,

@@ -28,10 +28,6 @@ function readEnableBankingPrivateKey(): string {
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(requireEnv('PORT')), // TODO: should be API_PORT
-  redis: {
-    host: requireEnv('REDIS_HOST'),
-    port: Number(requireEnv('REDIS_PORT')),
-  },
   frontend: {
     url: requireEnv('FRONTEND_URL')
   },

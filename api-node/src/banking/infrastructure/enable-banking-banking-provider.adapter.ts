@@ -1,4 +1,4 @@
-import { createPrivateKey, KeyObject, randomInt } from 'crypto'
+import { createPrivateKey, KeyObject } from 'crypto'
 import {
   AccountData,
   BalanceData,
@@ -21,9 +21,6 @@ import {
 
 import * as EnableBankingTypes from './enable-banking.types'
 import { URLSearchParams } from 'url'
-import { InjectQueue } from '@nestjs/bullmq'
-import { Queue } from 'bullmq'
-import { FETCH_TRANSACTIONS_QUEUE } from 'src/queues/domain/queues.consants'
 
 const MAX_TTL_SECONDS = 60 * 60 * 24
 let cachedKey: KeyObject | null = null
@@ -41,11 +38,6 @@ export const enableBankingConfig = {
 
 @Injectable()
 export class EnableBankingBankingProviderAdapter implements IBankingProvider {
-  constructor(
-    @InjectQueue(FETCH_TRANSACTIONS_QUEUE)
-    private readonly transactionsQueue: Queue
-  ) {}
-
   async listAvailableBanks() {
     const availablebanks: Array<BankData> = []
     const response = await this.makeRequest<EnableBankingTypes.AspspsResponse>(
@@ -215,7 +207,7 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
     accountId: string,
     from?: Date,
     to?: Date
-  ): Promise<{ transactionData: TransactionData[]; isDone: boolean }> {
+  ): Promise<TransactionData[]> {
     let allTransactions: TransactionData[] = []
     let continuationKey: string | undefined = undefined
 
@@ -245,23 +237,14 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
         )
 
       if (EnableBankingTypes.isErrorResponse(response)) {
-        // we got rate limited :(
-        // send the state to the queue, update the state in the jsonb
+        // Fail the whole fetch instead of returning partial data. The next
+        // scheduled sync will retry from scratch.
         if (response.code === 429) {
-          this.transactionsQueue.add(
-            'fetch-transaction',
-            {
-              accountId,
-              dateFrom: from,
-              dateTo: to,
-              continuationKey,
-            },
-            {
-              // add some jitter cause people say that's a good idea
-              delay: 1000 * (3600 + randomInt(0, 300)),
-            }
+          throw new ExternalServiceException(
+            'Enable Banking',
+            'rate limited (429) while fetching transactions, will retry on next sync',
+            response
           )
-          return { transactionData: allTransactions, isDone: false }
         }
         throw new ExternalServiceException(
           'Enable Banking',
@@ -292,7 +275,7 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
       continuationKey = response.continuation_key
     } while (continuationKey)
 
-    return { transactionData: allTransactions, isDone: true }
+    return allTransactions
   }
 
   async getBalance(account: string): Promise<BalanceData> {

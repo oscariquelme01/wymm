@@ -46,11 +46,4 @@ export const env = {
     redirectURL: requireEnv('ENABLE_BANKING_REDIRECT_URL'),
     privateKeyPem: readEnableBankingPrivateKey(),
   },
-  telegram: {
-    botToken: process.env.TELEGRAM_BOT_TOKEN ?? '',
-    chatId: process.env.TELEGRAM_CHAT_ID ?? '',
-    get enabled() {
-      return !!(this.botToken && this.chatId)
-    },
-  },
 }

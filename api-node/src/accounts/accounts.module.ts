@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common'
+import { Module } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { TypeORMAccountsRepository } from './infrastructure/typeorm-accounts.repository'
 import AccountsSchema from './infrastructure/typeorm-accounts.schema'
@@ -16,7 +16,6 @@ import { DeleteAccountUseCase } from './application/delete-account.use-case'
 import { UpdateAccountUseCase } from './application/update-account.use-case'
 import { DetectTransferUseCase } from './application/detect-transfer.use-case'
 import { CategoriesModule } from 'src/categories/categories.module'
-import { AlertsModule } from 'src/alerts/alerts.module'
 
 @Module({
   controllers: [AccountsController],
@@ -26,7 +25,6 @@ import { AlertsModule } from 'src/alerts/alerts.module'
     TransactionsModule,
     DbModule,
     CategoriesModule,
-    forwardRef(() => AlertsModule),
   ],
   providers: [
     SyncAccountsUseCase,

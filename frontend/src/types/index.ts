@@ -1,11 +1,7 @@
 export type TransactionTypes = 'EXPENSE' | 'INCOME' | 'TRANSFER'
 
-export type CategorizationSource = 'user_overrides' | 'ml_model'
-
 export interface TransactionCategorization {
   id: string
-  source: CategorizationSource
-  confidence: string | null
   category: Category
 }
 

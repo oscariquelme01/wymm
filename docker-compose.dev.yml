@@ -22,17 +22,6 @@ services:
     volumes:
       - ./frontend/src:/app/src
 
-  ml-classifier:
-    build:
-      context: ./ml-classifier-python
-      dockerfile: Dockerfile
-    env_file:
-      - ./env/.env.dev
-    volumes:
-      - ./ml-classifier-python/worker.py:/app/worker.py
-      - ./ml-classifier-python/classifier.py:/app/classifier.py
-    command: ["python", "worker.py"]
-
   ngrok:
     image: ngrok/ngrok:latest
     ports:

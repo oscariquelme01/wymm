@@ -65,9 +65,6 @@ dev.up.frontend: ## Start frontend + dependencies (dev)
 dev.up.db: ## Start postgres only (dev)
 	$(COMPOSE_DEV) up postgres
 
-dev.up.ml: ## Start ml-classifier + dependencies (dev)
-	$(COMPOSE_DEV) up ml-classifier
-
 dev.logs.api: ## Tail api logs (dev)
 	$(COMPOSE_DEV) logs -f api
 
@@ -76,9 +73,6 @@ dev.logs.frontend: ## Tail frontend logs (dev)
 
 dev.logs.db: ## Tail postgres logs (dev)
 	$(COMPOSE_DEV) logs -f postgres
-
-dev.logs.ml: ## Tail ml-classifier logs (dev)
-	$(COMPOSE_DEV) logs -f ml-classifier
 
 dev.logs.ngrok: ## Tail ngrok logs (dev)
 	$(COMPOSE_DEV) logs -f ngrok
@@ -186,23 +180,12 @@ frontend.install: ## Install frontend dependencies
 	npm install --prefix frontend
 
 # ============================================================================
-# ML Classifier (Python) — Local development (outside Docker)
-# ============================================================================
-
-ml.dev: ## Start ML classifier worker (local)
-	set -a && . ./env/.env.local && set +a && cd ml-classifier-python && ./env/bin/python worker.py
-
-ml.install: ## Install ML classifier Python dependencies
-	cd ml-classifier-python && ./env/bin/pip install -r requirements.txt
-
-# ============================================================================
 # Convenience
 # ============================================================================
 
 install: ## Install dependencies for all projects
 	npm install --prefix api-node
 	npm install --prefix frontend
-	cd ml-classifier-python && ./env/bin/pip install -r requirements.txt
 
 db.shell: ## Open a psql shell to the running postgres container
 	$(COMPOSE_DEV) exec postgres psql -U user -d wymm

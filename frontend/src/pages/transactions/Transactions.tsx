@@ -168,8 +168,6 @@ export default function Transactions() {
                 ...t,
                 transactionCategorization: {
                   id: existing?.id ?? "pending",
-                  source: "user_overrides",
-                  confidence: null,
                   category,
                 },
               }

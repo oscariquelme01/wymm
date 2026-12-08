@@ -207,7 +207,6 @@ function CategoryCell({
   const categorization = row.transactionCategorization
   const currentName = categorization?.category?.name
   const currentId = categorization?.category?.id
-  const source = categorization?.source
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -220,14 +219,6 @@ function CategoryCell({
             <Badge variant="outline">{currentName}</Badge>
           ) : (
             <span className="text-muted-foreground">Uncategorized</span>
-          )}
-          {source === "ml_model" && (
-            <span
-              className="text-[10px] text-muted-foreground"
-              title={`Confidence: ${categorization?.confidence ?? "N/A"}`}
-            >
-              AI
-            </span>
           )}
         </button>
       </PopoverTrigger>

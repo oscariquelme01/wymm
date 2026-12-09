@@ -2,14 +2,15 @@ import { Account } from 'src/accounts/domain/account.entity'
 import BaseModel from 'src/db/domain/base.entity'
 import { TransactionCategorization } from './transaction-categorization.entity'
 
-export type TransactionTypes = 'EXPENSE' | 'INCOME' | 'TRANSFER'
-
 export interface Transaction extends BaseModel {
+  /**
+   * Signed: money in is positive, money out is negative. What it means for
+   * totals (spending, income, excluded) comes from the category, not the sign.
+   */
   amount: number
   currency: string
   /** When it happened: value date, else transaction date, else booking date. Used for analytics. */
   date: Date
-  type: TransactionTypes
   description: string
   creditorName?: string
   debtorName?: string

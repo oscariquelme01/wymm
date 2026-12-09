@@ -2,7 +2,11 @@ import { Controller, Get, Query } from '@nestjs/common'
 import GetAggregateUseCase from '../application/get-aggregate.use-case'
 import GetTimeseriesUseCase from '../application/get-timeseries.use-case'
 import GetCashflowUseCase from '../application/get-cashflow.use-case'
-import type { TransactionTypes } from 'src/transactions/domain/transaction.entity'
+import type { TransactionDirectionFilter } from 'src/transactions/domain/transactions.repository.interface'
+
+/** Interim (replaced by analytics v2): the old type param maps to a direction. */
+const directionOf = (type?: string): TransactionDirectionFilter | undefined =>
+  type === 'INCOME' ? 'in' : type === 'EXPENSE' ? 'out' : undefined
 
 @Controller('analytics')
 export class AnalyticsController {
@@ -16,13 +20,13 @@ export class AnalyticsController {
   async getAggregate(
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
-    @Query('type') type?: TransactionTypes,
+    @Query('type') type?: string,
     @Query('categoryId') categoryId?: string
   ) {
     return this.getAggregateUseCase.execute(
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
-      type,
+      directionOf(type),
       categoryId
     )
   }
@@ -32,14 +36,14 @@ export class AnalyticsController {
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
     @Query('interval') interval: 'day' | 'week' | 'month',
-    @Query('type') type?: TransactionTypes,
+    @Query('type') type?: string,
     @Query('categoryId') categoryId?: string
   ) {
     return this.getTimeseriesUseCase.execute(
       interval,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
-      type,
+      directionOf(type),
       categoryId
     )
   }

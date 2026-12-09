@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { TransactionTypes } from 'src/transactions/domain/transaction.entity'
 import {
   TRANSACTIONS_REPOSITORY,
+  type TransactionDirectionFilter,
   type TransactionsRepository,
 } from 'src/transactions/domain/transactions.repository.interface'
 
@@ -12,11 +12,11 @@ export default class GetAggregateUseCase {
     private readonly transactionsRepository: TransactionsRepository
   ) {}
 
-  async execute(startDate?: Date, endDate?: Date, type?: TransactionTypes, categoryId?: string) {
+  async execute(startDate?: Date, endDate?: Date, direction?: TransactionDirectionFilter, categoryId?: string) {
     return this.transactionsRepository.calculateTotal({
       startDate,
       endDate,
-      type,
+      direction,
       categoryId,
     })
   }

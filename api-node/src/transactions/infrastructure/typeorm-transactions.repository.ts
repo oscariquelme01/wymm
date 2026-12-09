@@ -34,8 +34,10 @@ export class TypeORMTransactionsRepository
       })
     }
 
-    if (optionalParams.type) {
-      query.andWhere('transaction.type = :type', { type: optionalParams.type })
+    if (optionalParams.direction === 'in') {
+      query.andWhere('transaction.amount > 0')
+    } else if (optionalParams.direction === 'out') {
+      query.andWhere('transaction.amount < 0')
     }
 
     if (optionalParams.accountId) {
@@ -45,13 +47,13 @@ export class TypeORMTransactionsRepository
     }
 
     if (optionalParams.minAmount !== undefined) {
-      query.andWhere('transaction.amount >= :minAmount', {
+      query.andWhere('ABS(transaction.amount) >= :minAmount', {
         minAmount: optionalParams.minAmount,
       })
     }
 
     if (optionalParams.maxAmount !== undefined) {
-      query.andWhere('transaction.amount <= :maxAmount', {
+      query.andWhere('ABS(transaction.amount) <= :maxAmount', {
         maxAmount: optionalParams.maxAmount,
       })
     }
@@ -82,7 +84,9 @@ export class TypeORMTransactionsRepository
   ): Promise<number> {
     const query = this.repository()
       .createQueryBuilder('transaction')
-      .select('SUM(transaction.amount)', 'total')
+      // Interim (replaced by analytics v2): absolute sum, filter by direction.
+      .select('SUM(ABS(transaction.amount))', 'total')
+      .where('transaction.transferGroupId IS NULL')
 
     if (optionalQueryParams.categoryId) {
       query.innerJoin('transaction.transactionCategorization', 'categorization')
@@ -105,7 +109,8 @@ export class TypeORMTransactionsRepository
     const query = this.repository()
       .createQueryBuilder('transaction')
       .andWhere('transaction.missingSince IS NULL')
-      .andWhere('transaction.amount = :amount', { amount: transaction.amount })
+      // The other leg goes the opposite way: same amount, opposite sign.
+      .andWhere('transaction.amount = :amount', { amount: -transaction.amount })
       .andWhere('transaction.date BETWEEN :dateFrom AND :dateTo', {
         dateFrom,
         dateTo,
@@ -131,7 +136,7 @@ export class TypeORMTransactionsRepository
     await this.repository()
       .createQueryBuilder()
       .update()
-      .set({ type: 'TRANSFER', transferGroupId } as any)
+      .set({ transferGroupId })
       .whereInIds(transactionIds)
       .execute()
   }
@@ -169,7 +174,8 @@ export class TypeORMTransactionsRepository
     const query = this.repository()
       .createQueryBuilder('transaction')
       .select(`DATE_TRUNC(:interval, transaction.date)`, 'date') // Use alias 'date'
-      .addSelect('SUM(transaction.amount)', 'amount')
+      .addSelect('SUM(ABS(transaction.amount))', 'amount')
+      .where('transaction.transferGroupId IS NULL')
       .groupBy(`DATE_TRUNC(:interval, transaction.date)`)
       .orderBy('date', 'ASC')
       .setParameter('interval', interval)

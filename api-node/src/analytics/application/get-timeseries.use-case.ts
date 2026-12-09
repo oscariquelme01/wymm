@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { TransactionTypes } from 'src/transactions/domain/transaction.entity'
 import {
   TRANSACTIONS_REPOSITORY,
+  type TransactionDirectionFilter,
   type TransactionsRepository,
 } from 'src/transactions/domain/transactions.repository.interface'
 
@@ -16,7 +16,7 @@ export default class GetTimeseriesUseCase {
     interval: 'day' | 'week' | 'month',
     startDate?: Date,
     endDate?: Date,
-    type?: TransactionTypes,
+    direction?: TransactionDirectionFilter,
     categoryId?: string
   ) {
     return this.transactionsRepository.getTimeseries(
@@ -24,7 +24,7 @@ export default class GetTimeseriesUseCase {
       {
         startDate,
         endDate,
-        type,
+        direction,
         categoryId,
       }
     )

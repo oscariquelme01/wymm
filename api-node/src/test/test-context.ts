@@ -110,10 +110,9 @@ export class TestContext {
   ): Promise<Transaction> {
     const repo = this._dataSource.getRepository<Transaction>('transactions')
     return repo.save({
-      amount: 100,
+      amount: -100,
       currency: 'EUR',
       date: new Date('2025-03-15'),
-      type: 'EXPENSE',
       description: 'Test transaction',
       entryReference: `ref-${Date.now()}-${Math.random()}`,
       bankStatus: 'BOOK',

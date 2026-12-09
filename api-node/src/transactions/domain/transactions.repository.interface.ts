@@ -1,13 +1,17 @@
 import { BaseRepository } from 'src/db/domain/base.repository.interface'
-import { Transaction, TransactionTypes } from './transaction.entity'
+import { Transaction } from './transaction.entity'
 
 export const TRANSACTIONS_REPOSITORY = 'TRANSACTIONS_REPOSITORY'
+
+export type TransactionDirectionFilter = 'in' | 'out'
 
 export type OptionalQueryParams = {
   startDate?: Date
   endDate?: Date
-  type?: TransactionTypes
+  /** 'in': money in (amount > 0), 'out': money out (amount < 0). */
+  direction?: TransactionDirectionFilter
   accountId?: string
+  /** Bounds on the absolute amount, e.g. "over €50" in either direction. */
   minAmount?: number
   maxAmount?: number
   categoryId?: string

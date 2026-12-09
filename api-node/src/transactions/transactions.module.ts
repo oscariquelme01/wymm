@@ -10,9 +10,10 @@ import { UpdateTransactionUseCase } from './application/update-transaction.use-c
 import { TypeORMTransactionCategorizationRepository } from './infrastructure/typeorm-transactions-categorization.repository'
 import TransactionsCategorizationSchema from './infrastructure/typeorm-transactions-categorization.schema'
 import { ReconcileAccountTransactionsUseCase } from './application/reconcile-account-transactions.use-case'
+import { CategoriesModule } from 'src/categories/categories.module'
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TransactionsSchema, TransactionsCategorizationSchema])],
+  imports: [TypeOrmModule.forFeature([TransactionsSchema, TransactionsCategorizationSchema]), CategoriesModule],
   controllers: [TransactionsController],
   providers: [
     ReconcileAccountTransactionsUseCase,

@@ -93,7 +93,6 @@ export class ReconcileAccountTransactionsUseCase {
         snapshot &&
         normalizeDescription(previous.description) !==
           snapshot.normalizedDescription
-      // `type` is not touched: it may be TRANSFER after transfer detection.
       await this.transactionsRepository.update(
         { id },
         {
@@ -108,7 +107,6 @@ export class ReconcileAccountTransactionsUseCase {
     for (const fields of plan.inserts) {
       const transaction = await this.transactionsRepository.save({
         ...bankColumns(fields),
-        type: fields.direction === 'CRDT' ? 'INCOME' : 'EXPENSE',
         missingSince: null,
         account: { id: accountId },
       })
@@ -123,7 +121,7 @@ function bankColumns(fields: BankFields) {
     entryReference: fields.entryReference,
     bankStatus: fields.bankStatus,
     fingerprint: fields.fingerprint,
-    amount: fields.amount,
+    amount: signedAmount(fields),
     currency: fields.currency,
     date: new Date(`${fields.date}T00:00:00Z`),
     valueDate: fields.valueDate,
@@ -135,13 +133,19 @@ function bankColumns(fields: BankFields) {
   }
 }
 
+/** Bank fields carry an absolute amount plus a direction; rows store it signed. */
+function signedAmount(fields: BankFields): number {
+  return fields.direction === 'DBIT' ? -fields.amount : fields.amount
+}
+
 function toStoredRow(t: Transaction): StoredRow {
   return {
     id: t.id!,
     entryReference: t.entryReference,
     bankStatus: t.bankStatus,
     fingerprint: t.fingerprint,
-    amount: t.amount,
+    // Reconciliation works in bank terms (absolute amount; direction lives in the fingerprint).
+    amount: Math.abs(t.amount),
     currency: t.currency,
     date: toIsoDate(t.date),
     bookingDate: t.bookingDate,

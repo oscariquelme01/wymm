@@ -75,6 +75,48 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
     expect(rows[0].transactionCategorization?.category?.name).toBe('Food')
   })
 
+  it('stores amounts signed: money out negative, money in positive', async () => {
+    await sync(
+      [
+        iceCream({ entryReference: 'OUT' }),
+        iceCream({
+          entryReference: 'IN',
+          direction: 'CRDT',
+          amount: 13.33,
+          description: 'BIZUM DE JORGE CONCEPTO Pizza',
+        }),
+      ],
+      T0
+    )
+    const rows = await ctx.transactions.findAll({ accountId })
+    const amountOf = (ref: string) =>
+      rows.find((row) => row.entryReference === ref)!.amount
+    expect(amountOf('OUT')).toBe(-6.47)
+    expect(amountOf('IN')).toBe(13.33)
+    expect(
+      (await ctx.transactions.findAll({ accountId, direction: 'in' })).map(
+        (row) => row.entryReference
+      )
+    ).toEqual(['IN'])
+
+    // A settled amount change keeps the sign, and re-syncing is still a no-op.
+    const settled = await sync(
+      [
+        iceCream({ entryReference: 'OUT', amount: 7.1 }),
+        iceCream({
+          entryReference: 'IN',
+          direction: 'CRDT',
+          amount: 13.33,
+          description: 'BIZUM DE JORGE CONCEPTO Pizza',
+        }),
+      ],
+      at(1)
+    )
+    expect(settled.plan.updates).toHaveLength(1)
+    const after = await ctx.transactions.findAll({ accountId })
+    expect(after.find((row) => row.entryReference === 'OUT')!.amount).toBe(-7.1)
+  })
+
   it('stores the date it happened and is a no-op when the bank repeats itself', async () => {
     await sync([iceCream({ entryReference: 'R1' })], T0)
     const again = await sync([iceCream({ entryReference: 'R1' })], at(1))
@@ -110,7 +152,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
       entryReference: 'R1',
       bankStatus: 'BOOK',
       fingerprint: null,
-      amount: 6.47,
+      amount: -6.47,
       date: new Date('2026-12-09T00:00:00Z'),
     })
 

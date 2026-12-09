@@ -15,13 +15,13 @@ export default class GetCashflowUseCase {
     const income = await this.transactionsRepository.calculateTotal({
       startDate,
       endDate,
-      type: 'INCOME',
+      direction: 'in',
       categoryId,
     })
     const expenses = await this.transactionsRepository.calculateTotal({
       startDate,
       endDate,
-      type: 'EXPENSE',
+      direction: 'out',
       categoryId,
     })
 

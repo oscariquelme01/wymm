@@ -21,10 +21,6 @@ const TransactionsSchema = new EntitySchema<Transaction>({
     date: {
       type: Date,
     },
-    type: {
-      type: 'enum',
-      enum: ['EXPENSE', 'INCOME', 'TRANSFER'],
-    },
     description: {
       type: String,
     },

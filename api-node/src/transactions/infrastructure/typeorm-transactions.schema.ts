@@ -28,8 +28,33 @@ const TransactionsSchema = new EntitySchema<Transaction>({
     description: {
       type: String,
     },
-    externalId: {
+    entryReference: {
       type: String,
+      nullable: true,
+    },
+    bankStatus: {
+      type: String,
+      nullable: true,
+    },
+    fingerprint: {
+      type: String,
+      nullable: true,
+    },
+    valueDate: {
+      type: 'date',
+      nullable: true,
+    },
+    bookingDate: {
+      type: 'date',
+      nullable: true,
+    },
+    transactionDate: {
+      type: 'date',
+      nullable: true,
+    },
+    missingSince: {
+      type: 'timestamp',
+      nullable: true,
     },
     creditorName: {
       type: String,
@@ -44,6 +69,14 @@ const TransactionsSchema = new EntitySchema<Transaction>({
       nullable: true,
     },
   },
+  indices: [
+    {
+      name: 'UQ_transactions_account_entryReference',
+      columns: ['account', 'entryReference'],
+      unique: true,
+      where: '"entryReference" IS NOT NULL',
+    },
+  ],
   relations: {
     account: {
       type: 'many-to-one',

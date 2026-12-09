@@ -101,7 +101,8 @@ export class TestContext {
       date: new Date('2025-03-15'),
       type: 'EXPENSE',
       description: 'Test transaction',
-      externalId: `ext-${Date.now()}-${Math.random()}`,
+      entryReference: `ref-${Date.now()}-${Math.random()}`,
+      bankStatus: 'BOOK',
       account: { id: accountId },
       ...overrides,
     })

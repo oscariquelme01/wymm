@@ -170,7 +170,7 @@ export interface TransactionsResponse {
 }
 
 export interface Transaction {
-  entry_reference: string
+  entry_reference?: string
   merchant_category_code?: string
 
   transaction_amount: Amount

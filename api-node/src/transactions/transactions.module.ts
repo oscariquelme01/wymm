@@ -9,13 +9,13 @@ import { GetTransactionsUseCase } from './application/get-transactions.use-case'
 import { UpdateTransactionUseCase } from './application/update-transaction.use-case'
 import { TypeORMTransactionCategorizationRepository } from './infrastructure/typeorm-transactions-categorization.repository'
 import TransactionsCategorizationSchema from './infrastructure/typeorm-transactions-categorization.schema'
-import StoreTransactionsUseCase from './application/store-transactions.use-case'
+import { ReconcileAccountTransactionsUseCase } from './application/reconcile-account-transactions.use-case'
 
 @Module({
   imports: [TypeOrmModule.forFeature([TransactionsSchema, TransactionsCategorizationSchema])],
   controllers: [TransactionsController],
   providers: [
-    StoreTransactionsUseCase,
+    ReconcileAccountTransactionsUseCase,
     GetTransactionsUseCase,
     UpdateTransactionUseCase,
     {
@@ -27,6 +27,6 @@ import StoreTransactionsUseCase from './application/store-transactions.use-case'
       useClass: TypeORMTransactionCategorizationRepository,
     },
   ],
-  exports: [TRANSACTIONS_REPOSITORY, TRANSACTIONS_CATEGORIZATION_REPOSITORY, StoreTransactionsUseCase],
+  exports: [TRANSACTIONS_REPOSITORY, TRANSACTIONS_CATEGORIZATION_REPOSITORY, ReconcileAccountTransactionsUseCase],
 })
 export class TransactionsModule {}

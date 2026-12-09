@@ -3,6 +3,7 @@ import {
   AccountData,
   BalanceData,
   BankData,
+  GetTransactionsOptions,
   IBankingProvider,
   SessionData,
   TransactionData,
@@ -205,21 +206,15 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
 
   async getTransactions(
     accountId: string,
-    from?: Date,
-    to?: Date
+    options: GetTransactionsOptions = {}
   ): Promise<TransactionData[]> {
     let allTransactions: TransactionData[] = []
     let continuationKey: string | undefined = undefined
 
+    // No date_to: unsettled card payments can carry a booking date in the future.
     const baseParams = new URLSearchParams()
-    // Only add parameters if they exist
-    if (from) {
-      const fromFormatted = this.formatDateToYYYYMMDD(from)
-      baseParams.append('date_from', fromFormatted)
-    }
-    if (to) {
-      const toFormatted = this.formatDateToYYYYMMDD(to)
-      baseParams.append('date_to', toFormatted)
+    if (options.from) {
+      baseParams.append('date_from', this.formatDateToYYYYMMDD(options.from))
     }
 
     do {
@@ -254,28 +249,48 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
       }
 
       const mappedTransactions: TransactionData[] = response.transactions
-        .filter((t) => t.status !== 'PDNG')
-        .map((t) => ({
-          amount: parseFloat(t.transaction_amount.amount),
-          currency: t.transaction_amount.currency,
-          date: new Date(t.booking_date || t.transaction_date || Date.now()),
-          type: t.credit_debit_indicator === 'CRDT' ? 'INCOME' : 'EXPENSE',
-          description:
-            t.remittance_information?.join(' ') || t.note || 'No description',
-          externalId: t.transaction_id ?? t.entry_reference,
-          creditorName: t.creditor?.name,
-          debtorName: t.debtor?.name,
-          counterpartIban:
-            t.credit_debit_indicator === 'CRDT'
-              ? t.debtor_account?.iban
-              : t.creditor_account?.iban,
-        }))
+        // INFO entries are informational, not money movements
+        .filter((t) => t.status !== 'INFO')
+        .map((t) => this.mapTransaction(t))
 
       allTransactions = [...allTransactions, ...mappedTransactions]
       continuationKey = response.continuation_key
     } while (continuationKey)
 
     return allTransactions
+  }
+
+  private mapTransaction(t: EnableBankingTypes.Transaction): TransactionData {
+    if (
+      !['CRDT', 'DBIT'].includes(t.credit_debit_indicator) ||
+      !Number.isFinite(Number(t.transaction_amount.amount))
+    ) {
+      throw new ExternalServiceException(
+        'Enable Banking',
+        'Invalid transaction amount or direction'
+      )
+    }
+    const direction = t.credit_debit_indicator === 'CRDT' ? 'CRDT' : 'DBIT'
+    return {
+      // Only entry_reference identifies a transaction across fetches. transaction_id
+      // is a details-lookup handle that may change between fetches (Enable Banking FAQ).
+      entryReference: t.entry_reference || undefined,
+      status: t.status,
+      amount: Math.abs(parseFloat(t.transaction_amount.amount)),
+      currency: t.transaction_amount.currency,
+      direction,
+      bookingDate: t.booking_date || undefined,
+      valueDate: t.value_date || undefined,
+      transactionDate: t.transaction_date || undefined,
+      description:
+        t.remittance_information?.join(' ') || t.note || 'No description',
+      creditorName: t.creditor?.name,
+      debtorName: t.debtor?.name,
+      counterpartIban:
+        direction === 'CRDT'
+          ? t.debtor_account?.iban
+          : t.creditor_account?.iban,
+    }
   }
 
   async getBalance(account: string): Promise<BalanceData> {

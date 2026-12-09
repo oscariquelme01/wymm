@@ -21,7 +21,12 @@ export class AccountsController {
 
   @Post('sync-accounts')
   async syncAccounts() {
-    return await this.syncAccountsUseCase.execute(true)
+    return await this.syncAccountsUseCase.execute()
+  }
+
+  @Post(':id/sync')
+  async syncAccount(@Param('id') id: string) {
+    return await this.syncAccountsUseCase.execute({ accountId: id })
   }
 
   @Patch(':id')

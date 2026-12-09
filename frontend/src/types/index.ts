@@ -12,7 +12,14 @@ export interface Transaction {
   date: string
   type: TransactionTypes
   description: string
-  externalId: string
+  /** Bank id; null while the bank hasn't settled the transaction yet */
+  entryReference: string | null
+  bankStatus: string | null
+  /** YYYY-MM-DD */
+  valueDate: string | null
+  /** YYYY-MM-DD */
+  bookingDate: string | null
+  transactionDate: string | null
   creditorName?: string
   debtorName?: string
   account: Account

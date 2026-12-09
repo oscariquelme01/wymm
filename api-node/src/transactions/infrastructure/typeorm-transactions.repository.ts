@@ -5,7 +5,7 @@ import {
   TransactionsRepository,
   OptionalQueryParams,
 } from '../domain/transactions.repository.interface'
-import { SelectQueryBuilder } from 'typeorm'
+import { Brackets, SelectQueryBuilder } from 'typeorm'
 
 export class TypeORMTransactionsRepository
   extends TypeORMBaseRepository<Transaction>
@@ -17,6 +17,9 @@ export class TypeORMTransactionsRepository
     query: SelectQueryBuilder<Transaction>,
     optionalParams: OptionalQueryParams
   ) {
+    // Rows the bank stopped returning are in their grace period: never show or count them.
+    query.andWhere('transaction.missingSince IS NULL')
+
     if (optionalParams.endDate) {
       const finalEndDate = new Date(optionalParams.endDate)
       finalEndDate.setHours(23, 59, 59, 999)
@@ -101,6 +104,7 @@ export class TypeORMTransactionsRepository
 
     const query = this.repository()
       .createQueryBuilder('transaction')
+      .andWhere('transaction.missingSince IS NULL')
       .andWhere('transaction.amount = :amount', { amount: transaction.amount })
       .andWhere('transaction.date BETWEEN :dateFrom AND :dateTo', {
         dateFrom,
@@ -130,6 +134,32 @@ export class TypeORMTransactionsRepository
       .set({ type: 'TRANSFER', transferGroupId } as any)
       .whereInIds(transactionIds)
       .execute()
+  }
+
+  async findForReconciliation(
+    accountId: string,
+    options: { since: Date | null; entryReferences: string[] }
+  ): Promise<Transaction[]> {
+    const query = this.repository()
+      .createQueryBuilder('transaction')
+      .where('transaction.accountId = :accountId', { accountId })
+
+    if (options.since) {
+      query.andWhere(
+        new Brackets((qb) => {
+          qb.where('transaction.date >= :since', {
+            since: options.since,
+          }).orWhere('transaction.missingSince IS NOT NULL')
+          if (options.entryReferences.length) {
+            qb.orWhere('transaction.entryReference IN (:...entryReferences)', {
+              entryReferences: options.entryReferences,
+            })
+          }
+        })
+      )
+    }
+
+    return query.getMany()
   }
 
   async getTimeseries(

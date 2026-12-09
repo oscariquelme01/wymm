@@ -7,13 +7,29 @@ export type TransactionTypes = 'EXPENSE' | 'INCOME' | 'TRANSFER'
 export interface Transaction extends BaseModel {
   amount: number
   currency: string
+  /** When it happened: value date, else transaction date, else booking date. Used for analytics. */
   date: Date
   type: TransactionTypes
   description: string
-  externalId: string
   creditorName?: string
   debtorName?: string
   account: Account
   transactionCategorization: TransactionCategorization
   transferGroupId?: string
+
+  // --- Bank snapshot, owned by sync reconciliation ---
+  /** Bank id, stable per account when present. Null until the bank provides one. */
+  entryReference: string | null
+  /** Bank status as last seen, e.g. 'BOOK' or 'PDNG'. */
+  bankStatus: string | null
+  /** Bank-data fingerprint (see reconciliation/bank-fields.ts). Null only for rows synced before reconciliation existed. */
+  fingerprint: string | null
+  /** YYYY-MM-DD */
+  valueDate: string | null
+  /** YYYY-MM-DD */
+  bookingDate: string | null
+  /** YYYY-MM-DD */
+  transactionDate: string | null
+  /** Set when a provisional row stops appearing in the bank feed. Hidden from totals; deleted after a grace period. */
+  missingSince: Date | null
 }

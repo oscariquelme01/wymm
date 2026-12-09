@@ -31,4 +31,14 @@ export interface TransactionsRepository extends BaseRepository<Transaction> {
     transactionIds: string[],
     transferGroupId: string
   ): Promise<void>
+
+  /**
+   * Rows a sync of this account may need to match: everything dated on/after
+   * `since` (all rows when null), every row currently marked missing, and any
+   * row carrying one of `entryReferences` regardless of its date.
+   */
+  findForReconciliation(
+    accountId: string,
+    options: { since: Date | null; entryReferences: string[] }
+  ): Promise<Transaction[]>
 }

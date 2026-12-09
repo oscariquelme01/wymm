@@ -31,7 +31,7 @@ describe('TestContext', () => {
 
     expect(tx.id).toBeDefined()
     expect(tx.amount).toBe(-50)
-    expect(tx.accountId).toBe(account.id)
+    expect(tx.account.id).toBe(account.id)
   })
 
   it('should provide working repositories', async () => {

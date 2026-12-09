@@ -1,9 +1,5 @@
 import { useState } from "react"
-import {
-  fetchAggregateByType,
-  fetchCashflow,
-  fetchTimeseries,
-} from "@/services/api"
+import { fetchSummary, fetchTimeseries } from "@/services/api"
 import type { AnalyticsFilters, AnalyticsResult } from "@/types"
 import { AnalyticsFilterForm } from "./AnalyticsFilterForm"
 import { defaultFilters } from "./constants"
@@ -23,49 +19,22 @@ function Analytics() {
     setResult(null)
 
     try {
-      switch (filters.queryType) {
-        case "aggregate": {
-          const value = await fetchAggregateByType(
-            filters.startDate,
-            filters.endDate,
-            filters.transactionType,
-            filters.categoryId
-          )
-          setResult({
-            kind: "aggregate",
-            value,
-            transactionType: filters.transactionType,
-          })
-          break
-        }
-
-        case "timeseries": {
-          const interval = filters.interval ?? "month"
-          const data = await fetchTimeseries(
-            filters.startDate,
-            filters.endDate,
-            interval,
-            filters.transactionType,
-            filters.categoryId
-          )
-          setResult({
-            kind: "timeseries",
-            data,
-            interval,
-            transactionType: filters.transactionType,
-          })
-          break
-        }
-
-        case "cashflow": {
-          const value = await fetchCashflow(
-            filters.startDate,
-            filters.endDate,
-            filters.categoryId
-          )
-          setResult({ kind: "cashflow", value })
-          break
-        }
+      if (filters.queryType === "summary") {
+        const summary = await fetchSummary(
+          filters.startDate,
+          filters.endDate,
+          filters.categoryId
+        )
+        setResult({ kind: "summary", summary })
+      } else {
+        const interval = filters.interval ?? "month"
+        const data = await fetchTimeseries(
+          filters.startDate,
+          filters.endDate,
+          interval,
+          filters.categoryId
+        )
+        setResult({ kind: "timeseries", data, interval })
       }
     } catch (err) {
       console.error("Analytics query failed", err)

@@ -64,8 +64,8 @@ function TransactionsTable({ className }: { className?: string }) {
         const startDate = startOfMonth(endDate)
 
         const fetchedTransactions = await fetchTransactions(
-          startDate.toString(),
-          endDate.toString()
+          format(startDate, "yyyy-MM-dd"),
+          format(endDate, "yyyy-MM-dd")
         )
 
         setTransactions(fetchedTransactions)
@@ -101,7 +101,7 @@ function TransactionsTable({ className }: { className?: string }) {
               <TableHead className="w-[50%]">Description</TableHead>
               <TableHead className="w-[10%]">Account</TableHead>
               <TableHead className="w-[10%]">Institution</TableHead>
-              <TableHead className="w-[10%]">Type</TableHead>
+              <TableHead className="w-[10%]">Category</TableHead>
               <TableHead className="w-[10%] text-right">Amount</TableHead>
             </TableRow>
           </TableHeader>
@@ -120,31 +120,28 @@ function TransactionsTable({ className }: { className?: string }) {
                   <TableCell>{transaction.account.name}</TableCell>
                   <TableCell>{transaction.account.institution}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant={
-                        transaction.type === "INCOME"
-                          ? "default"
-                          : "secondary"
-                      }
-                      className={cn(
-                        transaction.type === "INCOME"
-                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400"
-                          : ""
-                      )}
-                    >
-                      {transaction.type}
-                    </Badge>
+                    {transaction.group?.source === "transfer" ? (
+                      <Badge variant="secondary">Transfer</Badge>
+                    ) : transaction.transactionCategorization ? (
+                      <Badge variant="outline">
+                        {transaction.transactionCategorization.category.name}
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-amber-600 dark:text-amber-400">
+                        Unreviewed
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell
                     className={cn(
                       "text-right font-medium",
-                      transaction.type === "INCOME"
+                      transaction.amount > 0
                         ? "text-emerald-500 dark:text-emerald-400"
                         : "text-foreground"
                     )}
                   >
-                    {transaction.type === "INCOME" ? "+" : "-"}
-                    {formatCurrency(transaction.amount)}
+                    {transaction.amount > 0 ? "+" : "-"}
+                    {formatCurrency(Math.abs(transaction.amount))}
                   </TableCell>
                 </TableRow>
               ))

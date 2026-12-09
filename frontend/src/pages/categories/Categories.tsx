@@ -38,6 +38,7 @@ import {
   deleteCategory,
 } from "@/services/api"
 import type { Category } from "@/types"
+import { categoryPath } from "@/pages/transactions/columns"
 
 function CategoriesPageSkeleton() {
   return (
@@ -56,7 +57,7 @@ export default function Categories() {
   // Create dialog state
   const [createOpen, setCreateOpen] = useState(false)
   const [newName, setNewName] = useState("")
-  const [newParentId, setNewParentId] = useState<string | null>(null)
+  const [newParentId, setNewParentId] = useState<string>("")
   const [creating, setCreating] = useState(false)
 
   // Inline editing state
@@ -86,6 +87,11 @@ export default function Categories() {
       return
     }
 
+    if (!newParentId) {
+      toast.error("Pick where the category goes")
+      return
+    }
+
     setCreating(true)
     try {
       const created = await createCategory({
@@ -94,7 +100,7 @@ export default function Categories() {
       })
       setCategories((prev) => [...prev, created])
       setNewName("")
-      setNewParentId(null)
+      setNewParentId("")
       setCreateOpen(false)
       toast.success("Category created")
     } catch (error) {
@@ -132,10 +138,7 @@ export default function Categories() {
       try {
         await updateCategory(id, {
           name: editingData.name,
-          parentId:
-            editingData.parentId !== undefined
-              ? editingData.parentId
-              : undefined,
+          parentId: editingData.parentId ?? undefined,
         })
         toast.success("Category updated")
       } catch (error) {
@@ -241,8 +244,9 @@ export default function Categories() {
             Categories
           </h2>
           <p className="text-muted-foreground">
-            Manage transaction categories. Categories can be nested using parent
-            categories.
+            The root categories are built in and decide how money counts
+            (spending, income or not counted). Add your own categories under
+            them.
           </p>
         </div>
 
@@ -257,8 +261,7 @@ export default function Categories() {
             <DialogHeader>
               <DialogTitle>Create Category</DialogTitle>
               <DialogDescription>
-                Add a new transaction category. Optionally assign a parent to
-                create a subcategory.
+                It counts the same way as the root category it's under.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-2">
@@ -266,7 +269,7 @@ export default function Categories() {
                 <Label htmlFor="category-name">Name</Label>
                 <Input
                   id="category-name"
-                  placeholder="e.g. Food & Dining"
+                  placeholder="e.g. Restaurants"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   onKeyDown={(e) => {
@@ -276,21 +279,15 @@ export default function Categories() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="category-parent">Parent Category</Label>
-                <Select
-                  value={newParentId ?? "none"}
-                  onValueChange={(val) =>
-                    setNewParentId(val === "none" ? null : val)
-                  }
-                >
+                <Label htmlFor="category-parent">Under</Label>
+                <Select value={newParentId} onValueChange={setNewParentId}>
                   <SelectTrigger id="category-parent">
-                    <SelectValue placeholder="None (top-level)" />
+                    <SelectValue placeholder="Pick a category" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">None (top-level)</SelectItem>
                     {categories.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id}>
-                        {cat.name}
+                        {categoryPath(categories, cat.id)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -311,7 +308,7 @@ export default function Categories() {
           <CardTitle>All Categories</CardTitle>
           <CardDescription>
             {categories.length} categor{categories.length === 1 ? "y" : "ies"}{" "}
-            total. Click the actions menu on any row to edit or delete.
+            total. Built-in roots can't be changed.
           </CardDescription>
         </CardHeader>
         <CardContent>

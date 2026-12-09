@@ -24,12 +24,20 @@ import { DataTable } from "@/components/data-table"
 import { getColumns, type TransactionsTableMeta } from "./columns"
 import {
   fetchTransactions,
-  fetchAccounts,
   fetchCategories,
   updateTransaction,
-  deleteTransaction,
+  createGroup,
+  updateGroup,
+  deleteGroup,
 } from "@/services/api"
-import type { Account, Category, Transaction, TransactionTypes } from "@/types"
+import type {
+  Category,
+  GroupCreate,
+  Transaction,
+  TransactionDirection,
+} from "@/types"
+import { GroupDialog } from "./GroupDialog"
+import { Link2 } from "lucide-react"
 
 function TransactionsPageSkeleton() {
   return (
@@ -49,7 +57,6 @@ function TransactionsPageSkeleton() {
 
 export default function Transactions() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -58,35 +65,41 @@ export default function Transactions() {
     format(startOfMonth(new Date()), "yyyy-MM-dd")
   )
   const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"))
-  const [typeFilter, setTypeFilter] = useState<TransactionTypes | "all">("all")
+  const [directionFilter, setDirectionFilter] = useState<
+    TransactionDirection | "all"
+  >("all")
   const [minAmount, setMinAmount] = useState("")
   const [maxAmount, setMaxAmount] = useState("")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
 
-  // Editing state
+  // Editing state (only the description is editable; the rest is bank data)
   const [editingRowId, setEditingRowId] = useState<string | null>(null)
-  const [editingData, setEditingData] = useState<Partial<Transaction> | null>(
+  const [editingDescription, setEditingDescription] = useState("")
+
+  // Grouping
+  const [groupCandidates, setGroupCandidates] = useState<Transaction[] | null>(
     null
+  )
+  const [clearSelection, setClearSelection] = useState<() => void>(
+    () => () => {}
   )
 
   const loadData = useCallback(async () => {
     setLoading(true)
     try {
-      const [txns, accts, cats] = await Promise.all([
+      const [txns, cats] = await Promise.all([
         fetchTransactions(
           startDate,
           endDate,
-          typeFilter === "all" ? undefined : typeFilter,
+          directionFilter === "all" ? undefined : directionFilter,
           undefined,
           undefined,
           undefined,
           categoryFilter === "all" ? undefined : categoryFilter
         ),
-        fetchAccounts(),
         fetchCategories(),
       ])
       setTransactions(txns)
-      setAccounts(accts)
       setCategories(cats)
     } catch (error) {
       console.error("Failed to load transactions", error)
@@ -94,71 +107,38 @@ export default function Transactions() {
     } finally {
       setLoading(false)
     }
-  }, [startDate, endDate, typeFilter, categoryFilter])
+  }, [startDate, endDate, directionFilter, categoryFilter])
 
   useEffect(() => {
     loadData()
   }, [loadData])
 
-  const handleSaveRow = useCallback(
+  const handleSaveDescription = useCallback(
     async (id: string) => {
-      if (!editingData) return
-
-      const originalTransaction = transactions.find((t) => t.id === id)
-      if (!originalTransaction) return
-
-      // Optimistic update
-      const optimisticTransactions = transactions.map((t) => {
-        if (t.id !== id) return t
-
-        const updatedAccount = (editingData as Record<string, unknown>).accountId
-          ? accounts.find(
-              (a) => a.id === (editingData as Record<string, unknown>).accountId
-            ) || t.account
-          : t.account
-
-        return {
-          ...t,
-          description: editingData.description ?? t.description,
-          amount: editingData.amount ?? t.amount,
-          date: editingData.date ?? t.date,
-          type: editingData.type ?? t.type,
-          account: updatedAccount,
-        }
-      })
-
-      setTransactions(optimisticTransactions)
+      const description = editingDescription.trim()
       setEditingRowId(null)
-      setEditingData(null)
-
+      if (!description) return
+      const original = transactions
+      setTransactions((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, description } : t))
+      )
       try {
-        await updateTransaction(id, {
-          description: editingData.description,
-          amount: editingData.amount,
-          date: editingData.date,
-          type: editingData.type,
-          accountId: (editingData as Record<string, unknown>).accountId as
-            | string
-            | undefined,
-        })
-        toast.success("Transaction updated")
+        await updateTransaction(id, { description })
+        toast.success("Transaction renamed")
       } catch (error) {
-        console.error("Failed to update transaction", error)
-        // Rollback
-        setTransactions(transactions)
-        toast.error("Failed to update transaction")
+        console.error("Failed to rename transaction", error)
+        setTransactions(original)
+        toast.error("Failed to rename transaction")
       }
     },
-    [editingData, transactions, accounts]
+    [editingDescription, transactions]
   )
 
   const handleUpdateCategory = useCallback(
-    async (id: string, categoryId: string) => {
-      const originalTransactions = transactions
+    async (id: string, categoryId: string | null) => {
+      const original = transactions
       const category = categories.find((c) => c.id === categoryId)
-      if (!category) return
-
-      const existing = originalTransactions.find((t) => t.id === id)
+      const existing = original.find((t) => t.id === id)
         ?.transactionCategorization
 
       setTransactions((prev) =>
@@ -166,10 +146,9 @@ export default function Transactions() {
           t.id === id
             ? {
                 ...t,
-                transactionCategorization: {
-                  id: existing?.id ?? "pending",
-                  category,
-                },
+                transactionCategorization: category
+                  ? { id: existing?.id ?? "pending", category }
+                  : null,
               }
             : t
         )
@@ -177,34 +156,58 @@ export default function Transactions() {
 
       try {
         await updateTransaction(id, { categoryId })
-        toast.success("Category updated")
+        toast.success(category ? "Category updated" : "Category removed")
       } catch (error) {
         console.error("Failed to update category", error)
-        setTransactions(originalTransactions)
+        setTransactions(original)
         toast.error("Failed to update category")
       }
     },
     [transactions, categories]
   )
 
-  const handleDeleteRow = useCallback(
-    async (id: string) => {
-      const originalTransactions = [...transactions]
-
-      // Optimistic delete
-      setTransactions((prev) => prev.filter((t) => t.id !== id))
-
+  const handleUpdateGroupCategory = useCallback(
+    async (groupId: string, categoryId: string | null) => {
       try {
-        await deleteTransaction(id)
-        toast.success("Transaction deleted")
+        await updateGroup(groupId, { categoryId })
+        toast.success("Group category updated")
+        await loadData()
       } catch (error) {
-        console.error("Failed to delete transaction", error)
-        // Rollback
-        setTransactions(originalTransactions)
-        toast.error("Failed to delete transaction")
+        console.error("Failed to update group", error)
+        toast.error("Failed to update group")
       }
     },
-    [transactions]
+    [loadData]
+  )
+
+  const handleUngroup = useCallback(
+    async (groupId: string) => {
+      try {
+        await deleteGroup(groupId)
+        toast.success("Ungrouped")
+        await loadData()
+      } catch (error) {
+        console.error("Failed to ungroup", error)
+        toast.error("Failed to ungroup")
+      }
+    },
+    [loadData]
+  )
+
+  const handleCreateGroup = useCallback(
+    async (group: GroupCreate) => {
+      try {
+        await createGroup(group)
+        toast.success("Grouped")
+        setGroupCandidates(null)
+        clearSelection()
+        await loadData()
+      } catch (error) {
+        console.error("Failed to group", error)
+        toast.error("Failed to group transactions")
+      }
+    },
+    [loadData, clearSelection]
   )
 
   const filteredTransactions = useMemo(() => {
@@ -221,23 +224,23 @@ export default function Transactions() {
   const tableMeta: TransactionsTableMeta = useMemo(
     () => ({
       editingRowId,
-      editingData,
-      accounts,
+      editingDescription,
       categories,
       setEditingRowId,
-      setEditingData,
-      saveRow: handleSaveRow,
-      deleteRow: handleDeleteRow,
+      setEditingDescription,
+      saveDescription: handleSaveDescription,
       updateCategory: handleUpdateCategory,
+      updateGroupCategory: handleUpdateGroupCategory,
+      ungroup: handleUngroup,
     }),
     [
       editingRowId,
-      editingData,
-      accounts,
+      editingDescription,
       categories,
-      handleSaveRow,
-      handleDeleteRow,
+      handleSaveDescription,
       handleUpdateCategory,
+      handleUpdateGroupCategory,
+      handleUngroup,
     ]
   )
 
@@ -252,8 +255,8 @@ export default function Transactions() {
           Transactions
         </h2>
         <p className="text-muted-foreground">
-          View and edit all your transactions. Click the actions menu on any
-          row to edit or delete.
+          Categorize and rename transactions. Select several to group them
+          (e.g. a dinner and the Bizums paying it back).
         </p>
       </div>
 
@@ -262,7 +265,7 @@ export default function Transactions() {
         <CardHeader>
           <CardTitle>Filters</CardTitle>
           <CardDescription>
-            Narrow down transactions by date range and type
+            Narrow down transactions by date range and direction
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -302,21 +305,20 @@ export default function Transactions() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Type</Label>
+              <Label>Direction</Label>
               <Select
-                value={typeFilter}
+                value={directionFilter}
                 onValueChange={(val) =>
-                  setTypeFilter(val as TransactionTypes | "all")
+                  setDirectionFilter(val as TransactionDirection | "all")
                 }
               >
                 <SelectTrigger className="w-[140px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="INCOME">Income</SelectItem>
-                  <SelectItem value="EXPENSE">Expense</SelectItem>
-                  <SelectItem value="TRANSFER">Transfer</SelectItem>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="in">Money in</SelectItem>
+                  <SelectItem value="out">Money out</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -355,9 +357,31 @@ export default function Transactions() {
             filterColumn="description"
             filterPlaceholder="Search descriptions..."
             meta={tableMeta}
+            getRowId={(row) => row.id}
+            selectionActions={(selected, clear) => (
+              <Button
+                size="sm"
+                disabled={selected.length < 2}
+                onClick={() => {
+                  setClearSelection(() => clear)
+                  setGroupCandidates(selected)
+                }}
+              >
+                <Link2 className="mr-2 h-4 w-4" />
+                Group {selected.length}
+              </Button>
+            )}
           />
         </CardContent>
       </Card>
+
+      <GroupDialog
+        open={groupCandidates !== null}
+        transactions={groupCandidates ?? []}
+        categories={categories}
+        onOpenChange={(open) => !open && setGroupCandidates(null)}
+        onSubmit={handleCreateGroup}
+      />
     </div>
   )
 }

@@ -1,5 +1,20 @@
 import axios from 'axios'
-import type { BankData, TimeseriesPoint, Transaction, Account, AccountUpdate, TransactionTypes, TransactionUpdate, Category, CategoryCreate, CategoryUpdate } from '@/types'
+import type {
+  BankData,
+  TimeseriesPoint,
+  Transaction,
+  Account,
+  AccountUpdate,
+  TransactionDirection,
+  TransactionUpdate,
+  Category,
+  CategoryCreate,
+  CategoryUpdate,
+  AnalyticsSummary,
+  TimeseriesInterval,
+  TransactionGroup,
+  GroupCreate,
+} from '@/types'
 
 const api = axios.create({
   baseURL: import.meta.env.PROD ? '/api' : 'http://localhost:3000',
@@ -18,29 +33,40 @@ export const connectBank = async (institutionId: string, country: string): Promi
   return response.data
 }
 
-export const fetchAggregate = async (startDate: string, endDate: string): Promise<{ income: number, expense: number }> => {
-  const incomeRes = await api.get('/analytics/aggregate', {
-    params: { startDate, endDate, type: 'INCOME' }
-  })
-  const expenseRes = await api.get('/analytics/aggregate', {
-    params: { startDate, endDate, type: 'EXPENSE' }
-  })
-  return {
-    income: incomeRes.data,
-    expense: expenseRes.data
-  }
-}
-
-export const fetchTimeseries = async (startDate: string, endDate: string, interval: 'day' | 'week' | 'month', type?: TransactionTypes, categoryId?: string): Promise<TimeseriesPoint[]> => {
-  const response = await api.get('/analytics/timeseries', {
-    params: { startDate, endDate, interval, type, categoryId }
+export const fetchSummary = async (
+  startDate: string,
+  endDate: string,
+  categoryId?: string
+): Promise<AnalyticsSummary> => {
+  const response = await api.get('/analytics/summary', {
+    params: { startDate, endDate, categoryId },
   })
   return response.data
 }
 
-export const fetchTransactions = async (startDate?: string, endDate?: string, type?: string, accountId?: string, minAmount?: number, maxAmount?: number, categoryId?: string): Promise<Transaction[]> => {
+export const fetchTimeseries = async (
+  startDate: string,
+  endDate: string,
+  interval: TimeseriesInterval,
+  categoryId?: string
+): Promise<TimeseriesPoint[]> => {
+  const response = await api.get('/analytics/timeseries', {
+    params: { startDate, endDate, interval, categoryId },
+  })
+  return response.data
+}
+
+export const fetchTransactions = async (
+  startDate?: string,
+  endDate?: string,
+  direction?: TransactionDirection,
+  accountId?: string,
+  minAmount?: number,
+  maxAmount?: number,
+  categoryId?: string
+): Promise<Transaction[]> => {
   const response = await api.get('/transactions', {
-    params: { startDate, endDate, type, accountId, minAmount, maxAmount, categoryId }
+    params: { startDate, endDate, direction, accountId, minAmount, maxAmount, categoryId },
   })
   return response.data
 }
@@ -68,25 +94,6 @@ export const syncAllAccounts = async (): Promise<{ accountsSynced: number; newTr
   return response.data
 }
 
-export const fetchCashflow = async (startDate: string, endDate: string, categoryId?: string): Promise<number> => {
-  const response = await api.get('/analytics/cashflow', {
-    params: { startDate, endDate, categoryId }
-  })
-  return response.data
-}
-
-export const fetchAggregateByType = async (
-  startDate: string,
-  endDate: string,
-  type?: TransactionTypes,
-  categoryId?: string
-): Promise<number> => {
-  const response = await api.get('/analytics/aggregate', {
-    params: { startDate, endDate, type, categoryId }
-  })
-  return response.data
-}
-
 export const updateTransaction = async (
   id: string,
   data: TransactionUpdate
@@ -95,8 +102,23 @@ export const updateTransaction = async (
   return response.data
 }
 
-export const deleteTransaction = async (id: string): Promise<void> => {
-  await api.delete(`/transactions/${id}`)
+// Groups
+
+export const createGroup = async (data: GroupCreate): Promise<TransactionGroup> => {
+  const response = await api.post('/groups', data)
+  return response.data
+}
+
+export const updateGroup = async (
+  id: string,
+  data: { name?: string | null; categoryId?: string | null; anchorTransactionId?: string | null }
+): Promise<TransactionGroup> => {
+  const response = await api.patch(`/groups/${id}`, data)
+  return response.data
+}
+
+export const deleteGroup = async (id: string): Promise<void> => {
+  await api.delete(`/groups/${id}`)
 }
 
 // Categories

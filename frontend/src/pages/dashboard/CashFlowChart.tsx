@@ -59,7 +59,7 @@ function CashFlowChartSkeleton() {
 
 function CashFlowChart({ className }: { className?: string }) {
   const [timeseries, setTimeseries] = useState<
-    { date: string; income: number; expense: number }[]
+    { date: string; income: number; spending: number }[]
   >([])
   const [loading, setLoading] = useState(true)
 
@@ -69,28 +69,19 @@ function CashFlowChart({ className }: { className?: string }) {
         const endDate = new Date()
         const startDate = startOfMonth(subMonths(new Date(), 12))
 
-        const [incomeSeries, expenseSeries] = await Promise.all([
-          fetchTimeseries(
-            startDate.toString(),
-            endDate.toString(),
-            "month",
-            "INCOME"
-          ),
-          fetchTimeseries(
-            startDate.toString(),
-            endDate.toString(),
-            "month",
-            "EXPENSE"
-          ),
-        ])
+        const series = await fetchTimeseries(
+          format(startDate, "yyyy-MM-dd"),
+          format(endDate, "yyyy-MM-dd"),
+          "month"
+        )
 
-        const merged = incomeSeries.map((item, index) => ({
-          date: format(new Date(item.date), "MMM dd"),
-          income: item.amount,
-          expense: expenseSeries[index]?.amount || 0,
-        }))
-
-        setTimeseries(merged)
+        setTimeseries(
+          series.map((point) => ({
+            date: format(new Date(point.date), "MMM yyyy"),
+            income: point.income,
+            spending: point.spending,
+          }))
+        )
       } catch (error) {
         console.error("Failed to load cashflow", error)
       } finally {
@@ -105,7 +96,7 @@ function CashFlowChart({ className }: { className?: string }) {
     <Card className={className}>
       <CardHeader>
         <CardTitle>Cash Flow</CardTitle>
-        <CardDescription>Income vs Expenses over time</CardDescription>
+        <CardDescription>Income vs spending per month</CardDescription>
       </CardHeader>
       <CardContent className="pl-2">
         <div className="h-75 w-full">
@@ -148,10 +139,10 @@ function CashFlowChart({ className }: { className?: string }) {
                   name="Income"
                 />
                 <Bar
-                  dataKey="expense"
+                  dataKey="spending"
                   className="fill-red-500 dark:fill-red-400"
                   radius={[4, 4, 0, 0]}
-                  name="Expense"
+                  name="Spending"
                 />
               </BarChart>
             </ResponsiveContainer>

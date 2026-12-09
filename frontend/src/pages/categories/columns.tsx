@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { ColumnDef } from "@tanstack/react-table"
-import { format } from "date-fns"
-import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, Check, X } from "lucide-react"
+import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, Check, X, Lock } from "lucide-react"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -21,7 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import type { Category } from "@/types"
+import type { Category, CategoryKind } from "@/types"
+import { categoryPath } from "@/pages/transactions/columns"
 
 export interface TreeNode {
   depth: number
@@ -104,29 +104,39 @@ function ParentSelectCell({
   const currentValue =
     (meta.editingData?.parentId !== undefined
       ? meta.editingData.parentId
-      : value) ?? "none"
+      : value) ?? ""
 
-  // Exclude self and own children from parent options
-  const availableParents = meta.categories.filter((c) => c.id !== rowId)
+  // Exclude itself and its own subcategories (that would create a cycle)
+  const descendants = new Set([rowId])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const c of meta.categories) {
+      if (c.parentId && descendants.has(c.parentId) && !descendants.has(c.id)) {
+        descendants.add(c.id)
+        grew = true
+      }
+    }
+  }
+  const availableParents = meta.categories.filter((c) => !descendants.has(c.id))
 
   return (
     <Select
-      value={currentValue ?? "none"}
+      value={currentValue}
       onValueChange={(val) =>
         meta.setEditingData({
           ...meta.editingData,
-          parentId: val === "none" ? null : val,
+          parentId: val,
         })
       }
     >
-      <SelectTrigger className="h-8 w-[180px]">
+      <SelectTrigger className="h-8 w-[220px]">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="none">None (top-level)</SelectItem>
         {availableParents.map((category) => (
           <SelectItem key={category.id} value={category.id}>
-            {category.name}
+            {categoryPath(meta.categories, category.id)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -143,6 +153,18 @@ function RowActions({
 }) {
   const isEditing = meta.editingRowId === row.id
   const [deleteConfirm, setDeleteConfirm] = useState(false)
+
+  if (row.isSystem) {
+    return (
+      <span
+        className="flex items-center gap-1 text-xs text-muted-foreground"
+        title="Built-in root category: add subcategories under it instead"
+      >
+        <Lock className="h-3 w-3" />
+        Built-in
+      </span>
+    )
+  }
 
   if (isEditing) {
     return (
@@ -170,7 +192,9 @@ function RowActions({
   if (deleteConfirm) {
     return (
       <div className="flex items-center gap-1">
-        <span className="text-xs text-destructive mr-1">Delete?</span>
+        <span className="text-xs text-destructive mr-1">
+          Delete? Its transactions move to the parent
+        </span>
         <Button
           variant="ghost"
           size="icon-xs"
@@ -225,6 +249,30 @@ function RowActions({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+const KIND_LABELS: Record<CategoryKind, string> = {
+  expense: "Spending",
+  income: "Income",
+  excluded: "Not counted",
+}
+
+function KindBadge({ kind }: { kind: CategoryKind | null }) {
+  if (!kind) return <span className="text-muted-foreground">—</span>
+  return (
+    <Badge
+      variant="outline"
+      className={
+        kind === "income"
+          ? "text-emerald-700 dark:text-emerald-400"
+          : kind === "expense"
+            ? "text-red-700 dark:text-red-400"
+            : "text-muted-foreground"
+      }
+    >
+      {KIND_LABELS[kind]}
+    </Badge>
   )
 }
 
@@ -303,19 +351,10 @@ export function getColumns(): ColumnDef<Category>[] {
       },
     },
     {
-      accessorKey: "createdAt",
-      header: ({ column }) => (
-        <SortableHeader column={column} label="Created" />
-      ),
-      cell: ({ row }) => {
-        const value = row.getValue("createdAt") as string
-        return (
-          <span className="text-muted-foreground">
-            {format(new Date(value), "MMM dd, yyyy")}
-          </span>
-        )
-      },
-      sortingFn: "datetime",
+      id: "kind",
+      accessorFn: (row) => row.kind,
+      header: ({ column }) => <SortableHeader column={column} label="Counts as" />,
+      cell: ({ row }) => <KindBadge kind={row.original.kind} />,
     },
     {
       id: "actions",

@@ -10,7 +10,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table"
-import { useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Settings2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -45,6 +45,10 @@ interface DataTableProps<TData, TValue> {
   filterColumn?: string
   filterPlaceholder?: string
   meta?: Record<string, unknown> | object
+  /** Stable row ids (keeps the selection across data reloads). */
+  getRowId?: (row: TData) => string
+  /** Rendered in the toolbar while rows are selected. */
+  selectionActions?: (selected: TData[], clearSelection: () => void) => ReactNode
 }
 
 export function DataTable<TData, TValue>({
@@ -53,15 +57,18 @@ export function DataTable<TData, TValue>({
   filterColumn,
   filterPlaceholder = "Filter...",
   meta,
+  getRowId,
+  selectionActions,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
-  const [rowSelection, setRowSelection] = useState({})
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
 
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -84,11 +91,25 @@ export function DataTable<TData, TValue>({
     },
   })
 
+  // Drop selections whose rows disappeared (e.g. after a reload).
+  useEffect(() => {
+    if (!getRowId) return
+    const ids = new Set(data.map(getRowId))
+    setRowSelection((prev: Record<string, boolean>) => {
+      const next = Object.fromEntries(
+        Object.entries(prev).filter(([id]) => ids.has(id))
+      )
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next
+    })
+  }, [data, getRowId])
+
+  const selected = table.getSelectedRowModel().rows.map((row) => row.original)
+
   return (
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex items-center justify-between">
-        <div className="flex flex-1 items-center space-x-2">
+        <div className="flex flex-1 items-center gap-2">
           {filterColumn && (
             <Input
               placeholder={filterPlaceholder}
@@ -105,6 +126,8 @@ export function DataTable<TData, TValue>({
               className="max-w-sm"
             />
           )}
+          {selectionActions && selected.length > 0 &&
+            selectionActions(selected, () => table.resetRowSelection())}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

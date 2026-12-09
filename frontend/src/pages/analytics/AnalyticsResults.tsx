@@ -50,16 +50,17 @@ function ResultSkeleton() {
 }
 
 
-function AggregateResult({
-  result,
+function Stat({
+  label,
+  value,
+  tone,
+  icon: Icon,
 }: {
-  result: Extract<AnalyticsResult, { kind: "aggregate" }>
+  label: string
+  value: number
+  tone: "positive" | "negative" | "neutral"
+  icon: typeof DollarSign
 }) {
-  const isExpense = result.transactionType === "EXPENSE"
-  const label = result.transactionType
-    ? `Total ${result.transactionType.charAt(0) + result.transactionType.slice(1).toLowerCase()}`
-    : "Total (All Types)"
-
   return (
     <Card>
       <CardHeader>
@@ -68,78 +69,72 @@ function AggregateResult({
           <div
             className={cn(
               "flex h-10 w-10 items-center justify-center rounded-lg",
-              isExpense
-                ? "bg-red-100 dark:bg-red-900/30"
-                : "bg-emerald-100 dark:bg-emerald-900/30"
+              tone === "positive" && "bg-emerald-100 dark:bg-emerald-900/30",
+              tone === "negative" && "bg-red-100 dark:bg-red-900/30",
+              tone === "neutral" && "bg-muted"
             )}
           >
-            <DollarSign
+            <Icon
               className={cn(
                 "h-5 w-5",
-                isExpense
-                  ? "text-red-600 dark:text-red-400"
-                  : "text-emerald-600 dark:text-emerald-400"
+                tone === "positive" && "text-emerald-600 dark:text-emerald-400",
+                tone === "negative" && "text-red-600 dark:text-red-400",
+                tone === "neutral" && "text-muted-foreground"
               )}
             />
           </div>
-          <span className="text-3xl font-bold">
-            {formatCurrency(Math.abs(result.value))}
-          </span>
+          <span className="text-3xl font-bold">{formatCurrency(value)}</span>
         </CardTitle>
       </CardHeader>
     </Card>
   )
 }
 
-function CashflowResult({
+function SummaryResult({
   result,
 }: {
-  result: Extract<AnalyticsResult, { kind: "cashflow" }>
+  result: Extract<AnalyticsResult, { kind: "summary" }>
 }) {
-  const isPositive = result.value >= 0
-  const Icon = isPositive ? TrendingUp : TrendingDown
-
+  const { summary } = result
+  const net = summary.net
   return (
-    <Card>
-      <CardHeader>
-        <CardDescription>Net Cashflow</CardDescription>
-        <CardTitle className="flex items-center gap-3">
-          <div
-            className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-lg",
-              isPositive
-                ? "bg-emerald-100 dark:bg-emerald-900/30"
-                : "bg-red-100 dark:bg-red-900/30"
-            )}
-          >
-            <Icon
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-3">
+        <Stat label="Income" value={summary.income} tone="positive" icon={TrendingUp} />
+        <Stat label="Spending" value={summary.spending} tone="negative" icon={TrendingDown} />
+        <Stat
+          label="Net"
+          value={net}
+          tone={net >= 0 ? "positive" : "negative"}
+          icon={DollarSign}
+        />
+      </div>
+      <Card>
+        <CardContent className="space-y-1 pt-6 text-sm text-muted-foreground">
+          <p>
+            <span
               className={cn(
-                "h-5 w-5",
-                isPositive
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-red-600 dark:text-red-400"
+                "font-medium",
+                summary.unreviewed.count > 0
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-foreground"
               )}
-            />
-          </div>
-          <span
-            className={cn(
-              "text-3xl font-bold",
-              isPositive ? "text-emerald-600" : "text-red-600"
-            )}
-          >
-            {isPositive ? "+" : ""}
-            {formatCurrency(result.value)}
-          </span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">
-          {isPositive
-            ? "You earned more than you spent in this period."
-            : "You spent more than you earned in this period."}
-        </p>
-      </CardContent>
-    </Card>
+            >
+              {summary.unreviewed.count} unreviewed
+            </span>{" "}
+            (net {formatCurrency(summary.unreviewed.total)}): uncategorized or
+            non-EUR, not counted above.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">
+              {summary.excluded.count} excluded
+            </span>{" "}
+            (net {formatCurrency(summary.excluded.total)}): transfers and
+            savings, never counted.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
@@ -157,15 +152,9 @@ function TimeseriesResult({
 
   const chartData = result.data.map((point) => ({
     date: format(new Date(point.date), dateFormat),
-    amount: point.amount,
+    income: point.income,
+    spending: point.spending,
   }))
-
-  const label = result.transactionType
-    ? result.transactionType.charAt(0) +
-      result.transactionType.slice(1).toLowerCase()
-    : "All Types"
-
-  const barColor = result.transactionType === "EXPENSE" ? "#ef4444" : "#10b981"
 
   const useLineChart = chartData.length > 31
 
@@ -174,7 +163,7 @@ function TimeseriesResult({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-muted-foreground" />
-          Timeseries — {label}
+          Income vs spending
         </CardTitle>
         <CardDescription>
           {result.data.length} data points ({result.interval}ly interval)
@@ -214,19 +203,26 @@ function TimeseriesResult({
                     contentStyle={tooltipStyle}
                     labelStyle={tooltipLabelStyle}
                     itemStyle={tooltipItemStyle}
-                    formatter={(value: number | undefined) => [
-                      formatCurrency(value ?? 0),
-                      label,
-                    ]}
+                    formatter={(value: number | undefined) =>
+                      formatCurrency(value ?? 0)
+                    }
                   />
                   <Legend />
                   <Line
                     type="monotone"
-                    dataKey="amount"
-                    stroke={barColor}
+                    dataKey="income"
+                    stroke="#10b981"
                     strokeWidth={2}
                     dot={false}
-                    name={label}
+                    name="Income"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="spending"
+                    stroke="#ef4444"
+                    strokeWidth={2}
+                    dot={false}
+                    name="Spending"
                   />
                 </LineChart>
               ) : (
@@ -256,17 +252,22 @@ function TimeseriesResult({
                     contentStyle={tooltipStyle}
                     labelStyle={tooltipLabelStyle}
                     itemStyle={tooltipItemStyle}
-                    formatter={(value: number | undefined) => [
-                      formatCurrency(value ?? 0),
-                      label,
-                    ]}
+                    formatter={(value: number | undefined) =>
+                      formatCurrency(value ?? 0)
+                    }
                   />
                   <Legend />
                   <Bar
-                    dataKey="amount"
-                    fill={barColor}
+                    dataKey="income"
+                    fill="#10b981"
                     radius={[4, 4, 0, 0]}
-                    name={label}
+                    name="Income"
+                  />
+                  <Bar
+                    dataKey="spending"
+                    fill="#ef4444"
+                    radius={[4, 4, 0, 0]}
+                    name="Spending"
                   />
                 </BarChart>
               )}
@@ -312,10 +313,8 @@ function AnalyticsResults({ result, loading, error }: AnalyticsResultsProps) {
   }
 
   switch (result.kind) {
-    case "aggregate":
-      return <AggregateResult result={result} />
-    case "cashflow":
-      return <CashflowResult result={result} />
+    case "summary":
+      return <SummaryResult result={result} />
     case "timeseries":
       return <TimeseriesResult result={result} />
   }

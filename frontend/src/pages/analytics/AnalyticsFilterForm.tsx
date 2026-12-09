@@ -20,12 +20,12 @@ import {
 import { cn } from "@/lib/utils"
 import { defaultFilters } from "./constants"
 import { fetchCategories } from "@/services/api"
+import { categoryPath } from "@/pages/transactions/columns"
 import type {
   AnalyticsFilters,
   AnalyticsQueryType,
   Category,
   TimeseriesInterval,
-  TransactionTypes,
 } from "@/types"
 
 interface AnalyticsFilterFormProps {
@@ -50,9 +50,6 @@ function AnalyticsFilterForm({
   const handleQueryTypeChange = (queryType: AnalyticsQueryType) => {
     const updated: AnalyticsFilters = { ...filters, queryType }
 
-    if (queryType === "cashflow") {
-      updated.transactionType = undefined
-    }
     if (queryType !== "timeseries") {
       updated.interval = undefined
     } else if (!updated.interval) {
@@ -66,7 +63,6 @@ function AnalyticsFilterForm({
     onChange({ ...defaultFilters })
   }
 
-  const showTransactionType = filters.queryType !== "cashflow"
   const showInterval = filters.queryType === "timeseries"
 
   return (
@@ -88,23 +84,18 @@ function AnalyticsFilterForm({
           {/* Query type selection */}
           <div className="space-y-2">
             <Label>Query Type</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   {
-                    value: "aggregate",
-                    label: "Aggregate",
-                    desc: "Total sum",
+                    value: "summary",
+                    label: "Summary",
+                    desc: "Income, spending and categories",
                   },
                   {
                     value: "timeseries",
                     label: "Timeseries",
                     desc: "Over time",
-                  },
-                  {
-                    value: "cashflow",
-                    label: "Cashflow",
-                    desc: "Net income",
                   },
                 ] as const
               ).map((option) => (
@@ -156,34 +147,6 @@ function AnalyticsFilterForm({
 
           {/* Conditional fields */}
           <div className="grid grid-cols-3 gap-4">
-            {showTransactionType && (
-              <div className="space-y-2">
-                <Label>Transaction Type</Label>
-                <Select
-                  value={filters.transactionType ?? "all"}
-                  onValueChange={(value) =>
-                    onChange({
-                      ...filters,
-                      transactionType:
-                        value === "all"
-                          ? undefined
-                          : (value as TransactionTypes),
-                    })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="All Types" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Types</SelectItem>
-                    <SelectItem value="INCOME">Income</SelectItem>
-                    <SelectItem value="EXPENSE">Expense</SelectItem>
-                    <SelectItem value="TRANSFER">Transfer</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
             <div className="space-y-2">
               <Label>Category</Label>
               <Select
@@ -202,7 +165,7 @@ function AnalyticsFilterForm({
                   <SelectItem value="all">All Categories</SelectItem>
                   {categories.map((cat) => (
                     <SelectItem key={cat.id} value={cat.id}>
-                      {cat.name}
+                      {categoryPath(categories, cat.id)}
                     </SelectItem>
                   ))}
                 </SelectContent>

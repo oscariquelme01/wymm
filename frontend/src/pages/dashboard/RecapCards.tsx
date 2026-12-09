@@ -16,8 +16,12 @@ import {
   tooltipLabelStyle,
   tooltipStyle,
 } from "@/lib/chart-tooltip"
-import { fetchAggregate, fetchTransactions } from "@/services/api"
-import type { Transaction } from "@/types"
+import {
+  fetchCategories,
+  fetchSummary,
+  fetchTransactions,
+} from "@/services/api"
+import type { AnalyticsSummary, Category, Transaction } from "@/types"
 
 type RecapMode = "monthly" | "yearly"
 
@@ -48,16 +52,19 @@ function RecapCardSkeleton() {
   )
 }
 
-function aggregateByCategory(transactions: Transaction[]) {
-  const totals = new Map<string, number>()
-  for (const tx of transactions) {
-    const name = tx.transactionCategorization?.category?.name ?? "Uncategorized"
-    totals.set(name, (totals.get(name) ?? 0) + tx.amount)
-  }
-
-  const sorted = Array.from(totals, ([name, value]) => ({ name, value })).sort(
-    (a, b) => b.value - a.value
+/** Spending per root category (each including its subcategories). */
+function spendingByRootCategory(
+  summary: AnalyticsSummary | null,
+  categories: Category[]
+) {
+  if (!summary) return []
+  const roots = new Map(
+    categories.filter((c) => c.isSystem).map((c) => [c.id, c.name])
   )
+  const sorted = summary.byCategory
+    .filter((c) => roots.has(c.categoryId) && c.total.spending > 0)
+    .map((c) => ({ name: roots.get(c.categoryId)!, value: c.total.spending }))
+    .sort((a, b) => b.value - a.value)
 
   if (sorted.length <= MAX_PIE_SLICES) return sorted
 
@@ -68,17 +75,19 @@ function aggregateByCategory(transactions: Transaction[]) {
   return [...top, { name: "Other", value: otherValue }]
 }
 
+/** Largest single payments out, leaving out transfers between own accounts. */
 function topExpenses(transactions: Transaction[], n = 5) {
-  return [...transactions].sort((a, b) => b.amount - a.amount).slice(0, n)
+  return transactions
+    .filter((t) => t.amount < 0 && t.group?.source !== "transfer")
+    .sort((a, b) => a.amount - b.amount)
+    .slice(0, n)
 }
 
 function MonthRecapCards({ className }: { className?: string }) {
   const [loading, setLoading] = useState(true)
   const [mode, setMode] = useState<RecapMode>("monthly")
-  const [aggregate, setAggregate] = useState<{
-    income: number
-    expense: number
-  } | null>(null)
+  const [summary, setSummary] = useState<AnalyticsSummary | null>(null)
+  const [categories, setCategories] = useState<Category[]>([])
   const [expenses, setExpenses] = useState<Transaction[]>([])
 
   useEffect(() => {
@@ -89,16 +98,16 @@ function MonthRecapCards({ className }: { className?: string }) {
         const startDate =
           mode === "monthly" ? startOfMonth(endDate) : startOfYear(endDate)
 
-        const [agg, expenseTxs] = await Promise.all([
-          fetchAggregate(startDate.toString(), endDate.toString()),
-          fetchTransactions(
-            startDate.toString(),
-            endDate.toString(),
-            "EXPENSE"
-          ),
+        const from = format(startDate, "yyyy-MM-dd")
+        const to = format(endDate, "yyyy-MM-dd")
+        const [periodSummary, cats, expenseTxs] = await Promise.all([
+          fetchSummary(from, to),
+          fetchCategories(),
+          fetchTransactions(from, to, "out"),
         ])
 
-        setAggregate(agg)
+        setSummary(periodSummary)
+        setCategories(cats)
         setExpenses(expenseTxs)
       } catch (error) {
         console.error("Failed to load recap", error)
@@ -111,15 +120,16 @@ function MonthRecapCards({ className }: { className?: string }) {
   }, [mode])
 
   const periodLabel = mode === "monthly" ? "This month" : "This year"
-  const net = (aggregate?.income || 0) - (aggregate?.expense || 0)
+  const net = summary?.net ?? 0
+  const unreviewed = summary?.unreviewed.count ?? 0
 
   const categoryData = useMemo(
     () =>
-      aggregateByCategory(expenses).map((slice, i) => ({
+      spendingByRootCategory(summary, categories).map((slice, i) => ({
         ...slice,
         fill: CHART_COLORS[i % CHART_COLORS.length],
       })),
-    [expenses]
+    [summary, categories]
   )
   const top5 = useMemo(() => topExpenses(expenses), [expenses])
 
@@ -169,7 +179,7 @@ function MonthRecapCards({ className }: { className?: string }) {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">
-                    {formatCurrency(aggregate?.income || 0)}
+                    {formatCurrency(summary?.income ?? 0)}
                   </div>
                   <p className="text-xs text-muted-foreground">{periodLabel}</p>
                 </CardContent>
@@ -177,13 +187,13 @@ function MonthRecapCards({ className }: { className?: string }) {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">
-                    Total Expenses
+                    Total Spending
                   </CardTitle>
                   <ArrowDownRight className="h-4 w-4 text-red-500 dark:text-red-400" />
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">
-                    {formatCurrency(aggregate?.expense || 0)}
+                    {formatCurrency(summary?.spending ?? 0)}
                   </div>
                   <p className="text-xs text-muted-foreground">{periodLabel}</p>
                 </CardContent>
@@ -206,7 +216,15 @@ function MonthRecapCards({ className }: { className?: string }) {
                   >
                     {formatCurrency(net)}
                   </div>
-                  <p className="text-xs text-muted-foreground">{periodLabel}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {periodLabel}
+                    {unreviewed > 0 && (
+                      <span className="text-amber-600 dark:text-amber-400">
+                        {" "}
+                        · {unreviewed} unreviewed, not counted
+                      </span>
+                    )}
+                  </p>
                 </CardContent>
               </Card>
             </>
@@ -217,7 +235,7 @@ function MonthRecapCards({ className }: { className?: string }) {
           <Card>
             <CardHeader>
               <CardTitle className="text-sm font-medium">
-                Expenses by category
+                Spending by category
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -325,7 +343,7 @@ function MonthRecapCards({ className }: { className?: string }) {
                           </p>
                         </div>
                         <span className="text-sm font-semibold text-red-600 dark:text-red-400">
-                          -{formatCurrency(tx.amount)}
+                          -{formatCurrency(Math.abs(tx.amount))}
                         </span>
                       </li>
                     )

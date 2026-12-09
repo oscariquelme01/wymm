@@ -1,7 +1,16 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { ColumnDef } from "@tanstack/react-table"
 import { format } from "date-fns"
-import { ArrowUpDown, MoreHorizontal, Pencil, Trash2, Check, X, Check as CheckIcon } from "lucide-react"
+import {
+  ArrowUpDown,
+  MoreHorizontal,
+  Pencil,
+  Check,
+  X,
+  Check as CheckIcon,
+  Link2,
+  Unlink,
+} from "lucide-react"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -11,16 +20,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Popover,
   PopoverContent,
@@ -35,246 +36,60 @@ import {
   CommandList,
 } from "@/components/ui/command"
 import { cn, formatCurrency } from "@/lib/utils"
-import type { Account, Category, Transaction, TransactionTypes } from "@/types"
+import type { Category, Transaction } from "@/types"
 
 // Type for the table meta we pass down
 export interface TransactionsTableMeta {
   editingRowId: string | null
-  editingData: Partial<Transaction> | null
-  accounts: Account[]
+  editingDescription: string
   categories: Category[]
   setEditingRowId: (id: string | null) => void
-  setEditingData: (data: Partial<Transaction> | null) => void
-  saveRow: (id: string) => void
-  deleteRow: (id: string) => void
-  updateCategory: (id: string, categoryId: string) => void
+  setEditingDescription: (description: string) => void
+  saveDescription: (id: string) => void
+  /** null = uncategorized */
+  updateCategory: (id: string, categoryId: string | null) => void
+  /** Grouped rows follow their group's category */
+  updateGroupCategory: (groupId: string, categoryId: string | null) => void
+  ungroup: (groupId: string) => void
 }
 
-// Editable cell wrapper
-function EditableCell({
-  value,
-  field,
-  type = "text",
-  meta,
-  rowId,
-}: {
-  value: string | number
-  field: keyof Transaction
-  type?: "text" | "number" | "date"
-  meta: TransactionsTableMeta
-  rowId: string
-}) {
-  const isEditing = meta.editingRowId === rowId
-
-  if (!isEditing) {
-    return <span>{type === "date" && typeof value === "string" ? format(new Date(value), "MMM dd, yyyy") : value}</span>
+/** "Food & Dining › Restaurants" */
+export function categoryPath(categories: Category[], id: string | null): string {
+  const byId = new Map(categories.map((c) => [c.id, c]))
+  const names: string[] = []
+  let current = id ? byId.get(id) : undefined
+  while (current && names.length < 10) {
+    names.unshift(current.name)
+    current = current.parentId ? byId.get(current.parentId) : undefined
   }
-
-  const rawValue = meta.editingData?.[field] ?? value
-  const currentValue = typeof rawValue === "object" ? String(rawValue) : rawValue
-
-  return (
-    <Input
-      type={type}
-      value={type === "date" && typeof currentValue === "string"
-        ? currentValue.split("T")[0]
-        : currentValue}
-      onChange={(e) =>
-        meta.setEditingData({
-          ...meta.editingData,
-          [field]: type === "number" ? parseFloat(e.target.value) || 0 : e.target.value,
-        })
-      }
-      className="h-8 w-full"
-      autoFocus={field === "description"}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") meta.saveRow(rowId)
-        if (e.key === "Escape") meta.setEditingRowId(null)
-      }}
-    />
-  )
+  return names.join(" › ")
 }
 
-// Type selector cell
-function TypeSelectCell({
-  value,
-  meta,
-  rowId,
-}: {
-  value: TransactionTypes
-  meta: TransactionsTableMeta
-  rowId: string
-}) {
-  const isEditing = meta.editingRowId === rowId
-
-  if (!isEditing) {
-    return (
-      <Badge
-        variant={value === "INCOME" ? "default" : "secondary"}
-        className={cn(
-          value === "INCOME"
-            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400"
-            : value === "EXPENSE"
-              ? "bg-red-100 text-red-800 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400"
-              : ""
-        )}
-      >
-        {value}
-      </Badge>
-    )
-  }
-
-  const currentValue = (meta.editingData?.type ?? value) as TransactionTypes
-
-  return (
-    <Select
-      value={currentValue}
-      onValueChange={(val) =>
-        meta.setEditingData({
-          ...meta.editingData,
-          type: val as TransactionTypes,
-        })
-      }
-    >
-      <SelectTrigger className="h-8 w-[120px]">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="INCOME">Income</SelectItem>
-        <SelectItem value="EXPENSE">Expense</SelectItem>
-        <SelectItem value="TRANSFER">Transfer</SelectItem>
-      </SelectContent>
-    </Select>
-  )
-}
-
-// Account selector cell
-function AccountSelectCell({
-  value,
-  meta,
-  rowId,
-}: {
-  value: Account
-  meta: TransactionsTableMeta
-  rowId: string
-}) {
-  const isEditing = meta.editingRowId === rowId
-
-  if (!isEditing) {
-    return (
-      <div>
-        <div className="font-medium">{value.name}</div>
-        <div className="text-xs text-muted-foreground">{value.institution}</div>
-      </div>
-    )
-  }
-
-  const currentAccountId = (meta.editingData as Record<string, unknown>)?.accountId as string ?? value.id
-
-  return (
-    <Select
-      value={currentAccountId}
-      onValueChange={(val) =>
-        meta.setEditingData({
-          ...meta.editingData,
-          accountId: val,
-        } as Partial<Transaction> & { accountId: string })
-      }
-    >
-      <SelectTrigger className="h-8 w-[180px]">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {meta.accounts.map((account) => (
-          <SelectItem key={account.id} value={account.id}>
-            {account.name} ({account.institution})
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-}
-
-// Category cell — click to change, autosaves
-function CategoryCell({
+function DescriptionCell({
   row,
   meta,
 }: {
   row: Transaction
   meta: TransactionsTableMeta
 }) {
-  const [open, setOpen] = useState(false)
-  const categorization = row.transactionCategorization
-  const currentName = categorization?.category?.name
-  const currentId = categorization?.category?.id
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-accent/50"
-        >
-          {currentName ? (
-            <Badge variant="outline">{currentName}</Badge>
-          ) : (
-            <span className="text-muted-foreground">Uncategorized</span>
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 p-0" align="start">
-        <Command>
-          <CommandInput placeholder="Search category..." />
-          <CommandList>
-            <CommandEmpty>No category found.</CommandEmpty>
-            <CommandGroup>
-              {meta.categories.map((category) => (
-                <CommandItem
-                  key={category.id}
-                  value={category.name}
-                  onSelect={() => {
-                    if (category.id !== currentId) {
-                      meta.updateCategory(row.id, category.id)
-                    }
-                    setOpen(false)
-                  }}
-                >
-                  <CheckIcon
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      category.id === currentId ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  {category.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-// Row actions cell
-function RowActions({
-  row,
-  meta,
-}: {
-  row: Transaction
-  meta: TransactionsTableMeta
-}) {
-  const isEditing = meta.editingRowId === row.id
-  const [deleteConfirm, setDeleteConfirm] = useState(false)
-
-  if (isEditing) {
+  if (meta.editingRowId === row.id) {
     return (
       <div className="flex items-center gap-1">
+        <Input
+          value={meta.editingDescription}
+          onChange={(e) => meta.setEditingDescription(e.target.value)}
+          className="h-8 w-full"
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === "Enter") meta.saveDescription(row.id)
+            if (e.key === "Escape") meta.setEditingRowId(null)
+          }}
+        />
         <Button
           variant="ghost"
           size="icon-xs"
-          onClick={() => meta.saveRow(row.id)}
-          className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
+          onClick={() => meta.saveDescription(row.id)}
+          className="text-emerald-600 hover:text-emerald-700"
         >
           <Check className="h-4 w-4" />
         </Button>
@@ -289,34 +104,111 @@ function RowActions({
       </div>
     )
   }
+  return (
+    <div className="space-y-1">
+      <div>{row.description}</div>
+      {row.group && (
+        <Badge variant="secondary" className="gap-1 font-normal">
+          <Link2 className="h-3 w-3" />
+          {row.group.source === "transfer"
+            ? "Transfer"
+            : (row.group.name ?? "Group")}
+          {row.group.anchorTransactionId === row.id && " · main"}
+        </Badge>
+      )}
+    </div>
+  )
+}
 
-  if (deleteConfirm) {
-    return (
-      <div className="flex items-center gap-1">
-        <span className="text-xs text-destructive mr-1">Delete?</span>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => {
-            meta.deleteRow(row.id)
-            setDeleteConfirm(false)
-          }}
-          className="text-destructive hover:text-destructive hover:bg-destructive/10"
-        >
-          <Check className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => setDeleteConfirm(false)}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-    )
+// Category cell: click to change, autosaves
+function CategoryCell({
+  row,
+  meta,
+}: {
+  row: Transaction
+  meta: TransactionsTableMeta
+}) {
+  const [open, setOpen] = useState(false)
+  const group = row.group
+  // While grouped, the group's category is the one that counts.
+  const currentId = group
+    ? group.categoryId
+    : (row.transactionCategorization?.category?.id ?? null)
+  const currentName = currentId ? categoryPath(meta.categories, currentId) : null
+
+  const choose = (categoryId: string | null) => {
+    if (categoryId !== currentId) {
+      if (group) meta.updateGroupCategory(group.id, categoryId)
+      else meta.updateCategory(row.id, categoryId)
+    }
+    setOpen(false)
   }
 
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-accent/50"
+          title={group ? "Category of the whole group" : undefined}
+        >
+          {currentName ? (
+            <Badge variant="outline">
+              {currentName}
+              {group && <Link2 className="ml-1 h-3 w-3" />}
+            </Badge>
+          ) : (
+            <span className="text-amber-600 dark:text-amber-400">
+              Unreviewed
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-0" align="start">
+        <Command>
+          <CommandInput placeholder="Search category..." />
+          <CommandList>
+            <CommandEmpty>No category found.</CommandEmpty>
+            <CommandGroup>
+              {meta.categories.map((category) => {
+                const path = categoryPath(meta.categories, category.id)
+                return (
+                  <CommandItem
+                    key={category.id}
+                    value={path}
+                    onSelect={() => choose(category.id)}
+                  >
+                    <CheckIcon
+                      className={cn(
+                        "mr-2 h-4 w-4",
+                        category.id === currentId ? "opacity-100" : "opacity-0"
+                      )}
+                    />
+                    {path}
+                  </CommandItem>
+                )
+              })}
+              {currentId && (
+                <CommandItem value="__uncategorize" onSelect={() => choose(null)}>
+                  <X className="mr-2 h-4 w-4" />
+                  Remove category
+                </CommandItem>
+              )}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function RowActions({
+  row,
+  meta,
+}: {
+  row: Transaction
+  meta: TransactionsTableMeta
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -329,26 +221,18 @@ function RowActions({
         <DropdownMenuItem
           onClick={() => {
             meta.setEditingRowId(row.id)
-            meta.setEditingData({
-              description: row.description,
-              amount: row.amount,
-              date: row.date,
-              type: row.type,
-              accountId: row.account.id,
-            } as Partial<Transaction> & { accountId: string })
+            meta.setEditingDescription(row.description)
           }}
         >
           <Pencil className="mr-2 h-4 w-4" />
-          Edit
+          Rename
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => setDeleteConfirm(true)}
-          className="text-destructive focus:text-destructive"
-        >
-          <Trash2 className="mr-2 h-4 w-4" />
-          Delete
-        </DropdownMenuItem>
+        {row.group && (
+          <DropdownMenuItem onClick={() => meta.ungroup(row.group!.id)}>
+            <Unlink className="mr-2 h-4 w-4" />
+            Ungroup
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -359,7 +243,10 @@ function SortableHeader({
   column,
   label,
 }: {
-  column: { toggleSorting: (desc: boolean) => void; getIsSorted: () => false | "asc" | "desc" }
+  column: {
+    toggleSorting: (desc: boolean) => void
+    getIsSorted: () => false | "asc" | "desc"
+  }
   label: string
 }) {
   return (
@@ -378,20 +265,32 @@ function SortableHeader({
 export function getColumns(): ColumnDef<Transaction>[] {
   return [
     {
+      id: "select",
+      enableHiding: false,
+      enableSorting: false,
+      header: ({ table }) => (
+        <input
+          type="checkbox"
+          aria-label="Select page"
+          className="h-4 w-4 accent-primary"
+          checked={table.getIsAllPageRowsSelected()}
+          onChange={(e) => table.toggleAllPageRowsSelected(e.target.checked)}
+        />
+      ),
+      cell: ({ row }) => (
+        <input
+          type="checkbox"
+          aria-label="Select row"
+          className="h-4 w-4 accent-primary"
+          checked={row.getIsSelected()}
+          onChange={(e) => row.toggleSelected(e.target.checked)}
+        />
+      ),
+    },
+    {
       accessorKey: "date",
       header: ({ column }) => <SortableHeader column={column} label="Date" />,
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        return (
-          <EditableCell
-            value={row.getValue("date")}
-            field="date"
-            type="date"
-            meta={meta}
-            rowId={row.original.id}
-          />
-        )
-      },
+      cell: ({ row }) => format(new Date(row.original.date), "MMM dd, yyyy"),
       sortingFn: "datetime",
     },
     {
@@ -399,17 +298,12 @@ export function getColumns(): ColumnDef<Transaction>[] {
       header: ({ column }) => (
         <SortableHeader column={column} label="Description" />
       ),
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        return (
-          <EditableCell
-            value={row.getValue("description")}
-            field="description"
-            meta={meta}
-            rowId={row.original.id}
-          />
-        )
-      },
+      cell: ({ row, table }) => (
+        <DescriptionCell
+          row={row.original}
+          meta={table.options.meta as TransactionsTableMeta}
+        />
+      ),
     },
     {
       id: "account",
@@ -417,33 +311,14 @@ export function getColumns(): ColumnDef<Transaction>[] {
       header: ({ column }) => (
         <SortableHeader column={column} label="Account" />
       ),
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        return (
-          <AccountSelectCell
-            value={row.original.account}
-            meta={meta}
-            rowId={row.original.id}
-          />
-        )
-      },
-    },
-    {
-      accessorKey: "type",
-      header: ({ column }) => <SortableHeader column={column} label="Type" />,
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        return (
-          <TypeSelectCell
-            value={row.getValue("type")}
-            meta={meta}
-            rowId={row.original.id}
-          />
-        )
-      },
-      filterFn: (row, id, value) => {
-        return value === "all" || row.getValue(id) === value
-      },
+      cell: ({ row }) => (
+        <div>
+          <div className="font-medium">{row.original.account.name}</div>
+          <div className="text-xs text-muted-foreground">
+            {row.original.account.institution}
+          </div>
+        </div>
+      ),
     },
     {
       id: "category",
@@ -451,10 +326,12 @@ export function getColumns(): ColumnDef<Transaction>[] {
       header: ({ column }) => (
         <SortableHeader column={column} label="Category" />
       ),
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        return <CategoryCell row={row.original} meta={meta} />
-      },
+      cell: ({ row, table }) => (
+        <CategoryCell
+          row={row.original}
+          meta={table.options.meta as TransactionsTableMeta}
+        />
+      ),
     },
     {
       accessorKey: "amount",
@@ -463,37 +340,17 @@ export function getColumns(): ColumnDef<Transaction>[] {
           <SortableHeader column={column} label="Amount" />
         </div>
       ),
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        const isEditing = meta.editingRowId === row.original.id
-        const type = row.original.type
-        const amount = row.getValue("amount") as number
-
-        if (isEditing) {
-          return (
-            <EditableCell
-              value={amount}
-              field="amount"
-              type="number"
-              meta={meta}
-              rowId={row.original.id}
-            />
-          )
-        }
-
+      cell: ({ row }) => {
+        const amount = row.original.amount
         return (
           <div
             className={cn(
               "text-right font-medium",
-              type === "INCOME"
-                ? "text-emerald-600"
-                : type === "EXPENSE"
-                  ? "text-red-600 dark:text-red-400"
-                  : "text-foreground"
+              amount > 0 ? "text-emerald-600" : "text-red-600 dark:text-red-400"
             )}
           >
-            {type === "INCOME" ? "+" : type === "EXPENSE" ? "-" : ""}
-            {formatCurrency(amount)}
+            {amount > 0 ? "+" : "-"}
+            {formatCurrency(Math.abs(amount), row.original.currency)}
           </div>
         )
       },
@@ -502,10 +359,12 @@ export function getColumns(): ColumnDef<Transaction>[] {
     {
       id: "actions",
       enableHiding: false,
-      cell: ({ row, table }) => {
-        const meta = table.options.meta as TransactionsTableMeta
-        return <RowActions row={row.original} meta={meta} />
-      },
+      cell: ({ row, table }) => (
+        <RowActions
+          row={row.original}
+          meta={table.options.meta as TransactionsTableMeta}
+        />
+      ),
     },
   ]
 }

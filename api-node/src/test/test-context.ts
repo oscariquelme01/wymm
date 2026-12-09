@@ -3,24 +3,12 @@ import {
   StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql'
 import { DataSource } from 'typeorm'
+import { join } from 'node:path'
 import { TypeORMAccountsRepository } from 'src/accounts/infrastructure/typeorm-accounts.repository'
 import { TypeORMTransactionsRepository } from 'src/transactions/infrastructure/typeorm-transactions.repository'
-import SessionsSchema from 'src/sessions/infrastructure/typeorm-sessions.schema'
-import AccountsSchema from 'src/accounts/infrastructure/typeorm-accounts.schema'
-import TransactionsSchema from 'src/transactions/infrastructure/typeorm-transactions.schema'
-import TransactionsCategorizationSchema from 'src/transactions/infrastructure/typeorm-transactions-categorization.schema'
-import CategoriesSchema from 'src/categories/infrastructure/typeorm-categories.schema'
 import { Account, AccountTypes } from 'src/accounts/domain/account.entity'
 import { Transaction } from 'src/transactions/domain/transaction.entity'
 import { DeepPartial } from 'src/db/domain/base.repository.interface'
-
-const ALL_SCHEMAS = [
-  SessionsSchema,
-  AccountsSchema,
-  TransactionsSchema,
-  TransactionsCategorizationSchema,
-  CategoriesSchema,
-]
 
 export class TestContext {
   private container: StartedPostgreSqlContainer
@@ -53,11 +41,14 @@ export class TestContext {
       username: container.getUsername(),
       password: container.getPassword(),
       database: container.getDatabase(),
-      entities: ALL_SCHEMAS,
-      synchronize: true,
+      // Same glob as production, so a new entity can't be left out.
+      entities: [join(__dirname, '../**/*.schema.ts')],
+      // Build the schema with the real migrations, exactly as production does.
+      migrations: [join(__dirname, '../migrations/*.ts')],
     })
 
     await dataSource.initialize()
+    await dataSource.runMigrations()
 
     return new TestContext(container, dataSource)
   }
@@ -74,9 +65,7 @@ export class TestContext {
     )
   }
 
-  async seedAccount(
-    overrides: DeepPartial<Account> = {}
-  ): Promise<Account> {
+  async seedAccount(overrides: DeepPartial<Account> = {}): Promise<Account> {
     const repo = this._dataSource.getRepository<Account>('accounts')
     return repo.save({
       name: 'Test Account',

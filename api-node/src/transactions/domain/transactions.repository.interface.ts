@@ -1,5 +1,6 @@
 import { BaseRepository } from 'src/db/domain/base.repository.interface'
 import { Transaction } from './transaction.entity'
+import { TransferRow } from './transfer-matching'
 
 export const TRANSACTIONS_REPOSITORY = 'TRANSACTIONS_REPOSITORY'
 
@@ -26,15 +27,16 @@ export interface TransactionsRepository extends BaseRepository<Transaction> {
     optionalParams: OptionalQueryParams
   ): Promise<{ date: Date; amount: number }[]>
 
-  findTransferCandidates(
-    transaction: Transaction,
-    counterpartAccountId?: string
-  ): Promise<Transaction[]>
-
-  linkTransfer(
-    transactionIds: string[],
-    transferGroupId: string
-  ): Promise<void>
+  /**
+   * Every row (any account, grouped or not) with this absolute amount and
+   * currency dated in [from, to]: the input of transfer matching.
+   */
+  findTransferPool(options: {
+    absoluteAmount: number
+    currency: string
+    from: Date
+    to: Date
+  }): Promise<TransferRow[]>
 
   findByIds(ids: string[]): Promise<Transaction[]>
 

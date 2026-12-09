@@ -1,6 +1,7 @@
 import { TypeORMBaseRepository } from 'src/db/infrastructure/typeorm-base.repository'
 import { APP_MODULES } from 'src/common/app-constants'
 import { Transaction } from '../domain/transaction.entity'
+import { TransferRow } from '../domain/transfer-matching'
 import {
   TransactionsRepository,
   OptionalQueryParams,
@@ -87,7 +88,9 @@ export class TypeORMTransactionsRepository
       .createQueryBuilder('transaction')
       // Interim (replaced by analytics v2): absolute sum, filter by direction.
       .select('SUM(ABS(transaction.amount))', 'total')
-      .where('transaction.transferGroupId IS NULL')
+      .where(
+        'NOT EXISTS (SELECT 1 FROM "transactionGroups" g WHERE g.id = transaction.groupId AND g.source = \'transfer\')'
+      )
 
     if (optionalQueryParams.categoryId) {
       query.innerJoin('transaction.transactionCategorization', 'categorization')
@@ -99,47 +102,35 @@ export class TypeORMTransactionsRepository
     return result.total ? parseFloat(result.total) : 0
   }
 
-  async findTransferCandidates(
-    transaction: Transaction,
-    counterpartAccountId?: string
-  ): Promise<Transaction[]> {
-    const twoDaysMs = 2 * 24 * 60 * 60 * 1000
-    const dateFrom = new Date(transaction.date.getTime() - twoDaysMs)
-    const dateTo = new Date(transaction.date.getTime() + twoDaysMs)
-
-    const query = this.repository()
+  async findTransferPool(options: {
+    absoluteAmount: number
+    currency: string
+    from: Date
+    to: Date
+  }): Promise<TransferRow[]> {
+    const rows = await this.repository()
       .createQueryBuilder('transaction')
-      .andWhere('transaction.missingSince IS NULL')
-      // The other leg goes the opposite way: same amount, opposite sign.
-      .andWhere('transaction.amount = :amount', { amount: -transaction.amount })
-      .andWhere('transaction.date BETWEEN :dateFrom AND :dateTo', {
-        dateFrom,
-        dateTo,
+      .select([
+        'transaction.id AS id',
+        'transaction.accountId AS "accountId"',
+        'transaction.amount AS amount',
+        'transaction.currency AS currency',
+        'transaction.date AS date',
+        'transaction.groupId AS "groupId"',
+        'transaction.missingSince AS "missingSince"',
+      ])
+      .where('ABS(transaction.amount) = :amount', {
+        amount: options.absoluteAmount,
       })
-
-    if (counterpartAccountId) {
-      query.andWhere('transaction.accountId = :accountId', {
-        accountId: counterpartAccountId,
+      .andWhere('transaction.currency = :currency', {
+        currency: options.currency,
       })
-    } else {
-      query.andWhere('transaction.accountId != :accountId', {
-        accountId: transaction.account.id,
+      .andWhere('transaction.date BETWEEN :from AND :to', {
+        from: options.from,
+        to: options.to,
       })
-    }
-
-    return query.getMany()
-  }
-
-  async linkTransfer(
-    transactionIds: string[],
-    transferGroupId: string
-  ): Promise<void> {
-    await this.repository()
-      .createQueryBuilder()
-      .update()
-      .set({ transferGroupId })
-      .whereInIds(transactionIds)
-      .execute()
+      .getRawMany<TransferRow & { amount: string }>()
+    return rows.map((row) => ({ ...row, amount: parseFloat(row.amount) }))
   }
 
   async findByIds(ids: string[]): Promise<Transaction[]> {
@@ -186,7 +177,9 @@ export class TypeORMTransactionsRepository
       .createQueryBuilder('transaction')
       .select(`DATE_TRUNC(:interval, transaction.date)`, 'date') // Use alias 'date'
       .addSelect('SUM(ABS(transaction.amount))', 'amount')
-      .where('transaction.transferGroupId IS NULL')
+      .where(
+        'NOT EXISTS (SELECT 1 FROM "transactionGroups" g WHERE g.id = transaction.groupId AND g.source = \'transfer\')'
+      )
       .groupBy(`DATE_TRUNC(:interval, transaction.date)`)
       .orderBy('date', 'ASC')
       .setParameter('interval', interval)

@@ -17,7 +17,6 @@ export interface Transaction extends BaseModel {
   debtorName?: string
   account: Account
   transactionCategorization: TransactionCategorization
-  transferGroupId?: string
   /** The group this row belongs to, if any (at most one). */
   groupId: string | null
   /** Relation behind `groupId`; loaded by listings. */

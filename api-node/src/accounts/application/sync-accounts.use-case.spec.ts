@@ -8,6 +8,9 @@ import { TypeOrmTransactionManager } from 'src/db/infrastructure/typeorm-transac
 import { ReconcileAccountTransactionsUseCase } from 'src/transactions/application/reconcile-account-transactions.use-case'
 import { TypeORMTransactionsRepository } from 'src/transactions/infrastructure/typeorm-transactions.repository'
 import { DetectTransferUseCase } from './detect-transfer.use-case'
+import { TypeORMCategoriesRepository } from 'src/categories/infrastructure/typeorm-categories.repository'
+import { TransactionGroupsService } from 'src/transactions/application/transaction-groups.service'
+import { TypeOrmUnitOfWork } from 'src/db/infrastructure/typeorm-unit-of-work'
 import SyncAccountsUseCase, { syncWindowStart } from './sync-accounts.use-case'
 
 class FakeBank implements Partial<IBankingProvider> {
@@ -59,9 +62,20 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
   beforeEach(async () => {
     await ctx.clean()
     bank = new FakeBank()
+    const categories = new TypeORMCategoriesRepository(ctx.dataSource)
     useCase = new SyncAccountsUseCase(
       new ReconcileAccountTransactionsUseCase(ctx.transactions, ctx.groups),
-      new DetectTransferUseCase(ctx.transactions, ctx.accounts),
+      new DetectTransferUseCase(
+        ctx.transactions,
+        ctx.accounts,
+        categories,
+        new TransactionGroupsService(
+          ctx.groups,
+          ctx.transactions,
+          categories,
+          new TypeOrmUnitOfWork(ctx.dataSource)
+        )
+      ),
       new TypeOrmTransactionManager(ctx.dataSource),
       bank as unknown as IBankingProvider,
       ctx.accounts
@@ -156,6 +170,82 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
     await first
     await expect(useCase.execute({ dryRun: true })).resolves.toMatchObject({
       accountsSynced: 1,
+    })
+  })
+
+  describe('transfers between own accounts', () => {
+    const transferOut = tx({
+      entryReference: 'OUT-1',
+      amount: 500,
+      direction: 'DBIT',
+      description: 'TRANSFERENCIA A OSCAR RIQUELME JATO',
+    })
+    const transferIn = tx({
+      entryReference: 'IN-1',
+      amount: 500,
+      direction: 'CRDT',
+      valueDate: '2026-12-08',
+      description: 'TRANSFERENCIA DE OSCAR RIQUELME JATO',
+    })
+    const groupRows = () =>
+      ctx.dataSource.query<
+        Array<{ source: string; systemKey: string; anchor: string }>
+      >(
+        `SELECT g.source, c."systemKey", t."entryReference" AS anchor
+         FROM "transactionGroups" g
+         JOIN categories c ON c.id = g."categoryId"
+         JOIN transactions t ON t.id = g."anchorTransactionId"`
+      )
+
+    it('groups both legs into Transfers, the outgoing leg as main', async () => {
+      await ctx.seedAccount({ name: 'Santander', externalId: 'eb-a' })
+      await ctx.seedAccount({ name: 'BBVA', externalId: 'eb-b' })
+      bank.feeds.set('eb-a', [transferOut])
+      bank.feeds.set('eb-b', [transferIn])
+
+      await useCase.execute()
+
+      expect(await groupRows()).toEqual([
+        { source: 'transfer', systemKey: 'transfers', anchor: 'OUT-1' },
+      ])
+      const rows = await ctx.transactions.findAll({})
+      expect(new Set(rows.map((row) => row.groupId)).size).toBe(1)
+    })
+
+    it('pairs a leg that arrives in a later sync', async () => {
+      await ctx.seedAccount({ name: 'Santander', externalId: 'eb-a' })
+      await ctx.seedAccount({ name: 'BBVA', externalId: 'eb-b' })
+      bank.feeds.set('eb-a', [transferOut])
+      await useCase.execute()
+      expect(await groupRows()).toEqual([])
+
+      bank.feeds.set('eb-b', [transferIn])
+      await useCase.execute()
+      expect(await groupRows()).toHaveLength(1)
+
+      await useCase.execute() // idempotent: nothing new, no second group
+      expect(await groupRows()).toHaveLength(1)
+    })
+
+    it('does not guess between two possible legs', async () => {
+      await ctx.seedAccount({ name: 'Santander', externalId: 'eb-a' })
+      await ctx.seedAccount({ name: 'BBVA', externalId: 'eb-b' })
+      bank.feeds.set('eb-a', [transferOut])
+      bank.feeds.set('eb-b', [
+        transferIn,
+        { ...transferIn, entryReference: 'IN-2' },
+      ])
+      await useCase.execute()
+      expect(await groupRows()).toEqual([])
+    })
+
+    it('does not pair two payments going the same way', async () => {
+      await ctx.seedAccount({ name: 'Santander', externalId: 'eb-a' })
+      await ctx.seedAccount({ name: 'BBVA', externalId: 'eb-b' })
+      bank.feeds.set('eb-a', [transferOut])
+      bank.feeds.set('eb-b', [{ ...transferOut, entryReference: 'OUT-2' }])
+      await useCase.execute()
+      expect(await groupRows()).toEqual([])
     })
   })
 

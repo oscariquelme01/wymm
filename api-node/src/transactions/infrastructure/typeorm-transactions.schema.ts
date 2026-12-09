@@ -64,10 +64,6 @@ const TransactionsSchema = new EntitySchema<Transaction>({
       type: 'uuid',
       nullable: true,
     },
-    transferGroupId: {
-      type: String,
-      nullable: true,
-    },
   },
   indices: [
     { name: 'IDX_transactions_groupId', columns: ['groupId'] },

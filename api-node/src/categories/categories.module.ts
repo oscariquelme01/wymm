@@ -5,7 +5,7 @@ import CategoriesSchema from './infrastructure/typeorm-categories.schema'
 
 import { CATEGORIES_REPOSITORY } from './domain/categories.repository.interface'
 import { CategoriesController } from './infrastructure/categories.controller'
-import { CategoriesCrudService } from './application/categories.crud-service'
+import { CategoriesService } from './application/categories.service'
 
 @Module({
   controllers: [CategoriesController],
@@ -15,7 +15,7 @@ import { CategoriesCrudService } from './application/categories.crud-service'
       provide: CATEGORIES_REPOSITORY,
       useClass: TypeORMCategoriesRepository,
     },
-    CategoriesCrudService,
+    CategoriesService,
   ],
   exports: [CATEGORIES_REPOSITORY],
 })

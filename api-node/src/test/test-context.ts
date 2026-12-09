@@ -9,6 +9,8 @@ import { TypeORMTransactionsRepository } from 'src/transactions/infrastructure/t
 import { Account, AccountTypes } from 'src/accounts/domain/account.entity'
 import { Transaction } from 'src/transactions/domain/transaction.entity'
 import { DeepPartial } from 'src/db/domain/base.repository.interface'
+import { Category } from 'src/categories/domain/category.entity'
+import { RootCategoryKey } from 'src/categories/domain/root-categories'
 
 export class TestContext {
   private container: StartedPostgreSqlContainer
@@ -61,8 +63,31 @@ export class TestContext {
   async clean(): Promise<void> {
     // TRUNCATE with CASCADE handles FK ordering for us
     await this._dataSource.query(
-      `TRUNCATE "transactionsCategorization", "transactions", "accounts", "sessions", "categories" CASCADE`
+      `TRUNCATE "transactionsCategorization", "transactions", "accounts", "sessions" CASCADE`
     )
+    // The static roots come from the migration and stay; user categories go.
+    await this._dataSource.query(
+      `DELETE FROM "categories" WHERE "systemKey" IS NULL`
+    )
+  }
+
+  /** Id of a static root seeded by the migration. */
+  async rootId(systemKey: RootCategoryKey): Promise<string> {
+    const root = await this._dataSource
+      .getRepository<Category>('categories')
+      .findOneByOrFail({ systemKey })
+    return root.id!
+  }
+
+  /** A user category; defaults to a child of Food & Dining. */
+  async seedCategory(
+    overrides: Partial<Pick<Category, 'name' | 'parentId'>> = {}
+  ): Promise<Category> {
+    return this._dataSource.getRepository<Category>('categories').save({
+      name: 'Test Category',
+      parentId: overrides.parentId ?? (await this.rootId('food_dining')),
+      ...overrides,
+    })
   }
 
   async seedAccount(overrides: DeepPartial<Account> = {}): Promise<Account> {

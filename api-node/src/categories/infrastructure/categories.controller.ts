@@ -1,35 +1,50 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common'
-import { type Category } from '../domain/category.entity';
-import { CategoriesCrudService } from '../application/categories.crud-service';
-import { type DeepPartial } from 'src/db/domain/base.repository.interface';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common'
+import {
+  CategoriesService,
+  type CreateCategoryInput,
+  type UpdateCategoryInput,
+} from '../application/categories.service'
 
 @Controller('categories')
 export class CategoriesController {
-  constructor(protected readonly service: CategoriesCrudService) {}
+  constructor(private readonly service: CategoriesService) {}
 
   @Post()
-  create(@Body() dto: Category) {
-    return this.service.create(dto);
+  create(@Body() body: CreateCategoryInput) {
+    return this.service.create(body ?? {})
   }
 
   @Get()
   findAll() {
-    return this.service.findAll();
+    return this.service.findAll()
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.findOne(id)
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: DeepPartial<Category>) {
-    return this.service.update(id, dto);
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateCategoryInput
+  ) {
+    return this.service.update(id, body ?? {})
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  @HttpCode(204)
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.remove(id)
   }
-
 }

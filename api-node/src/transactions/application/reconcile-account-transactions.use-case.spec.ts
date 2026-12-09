@@ -1,8 +1,6 @@
 import { TestContext } from 'src/test/test-context'
 import { TransactionData } from 'src/banking/domain/IBanking-provider.interface'
 import { ReconcileAccountTransactionsUseCase } from './reconcile-account-transactions.use-case'
-import { CategorizationSource } from '../domain/transaction-categorization.entity'
-import { Category } from 'src/categories/domain/category.entity'
 
 /**
  * Same scenarios as reconcile.spec.ts, but through Postgres: checks that what
@@ -34,11 +32,8 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
   })
 
   const categorize = async (transactionId: string) => {
-    const category = await ctx.dataSource
-      .getRepository<Category>('categories')
-      .save({ name: 'Food', parentId: null })
+    const category = await ctx.seedCategory({ name: 'Food' })
     await ctx.dataSource.getRepository('transactionsCategorization').save({
-      source: CategorizationSource.USER_OVERRIDES,
       transaction: { id: transactionId },
       category: { id: category.id },
     })

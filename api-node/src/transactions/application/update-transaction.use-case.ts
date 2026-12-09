@@ -8,7 +8,6 @@ import {
   TRANSACTIONS_CATEGORIZATION_REPOSITORY,
   type TransactionsCategorizationRepository,
 } from '../domain/transactions-categorization.repository'
-import { CategorizationSource } from '../domain/transaction-categorization.entity'
 
 @Injectable()
 export class UpdateTransactionUseCase {
@@ -58,25 +57,15 @@ export class UpdateTransactionUseCase {
     if (existing) {
       await this.categorizationRepository.update(
         { id: existing.id },
-        {
-          category: { id: categoryId },
-          source: CategorizationSource.USER_OVERRIDES,
-          confidence: null,
-        }
+        { category: { id: categoryId } }
       )
-      return {
-        ...existing,
-        category: { id: categoryId },
-        source: CategorizationSource.USER_OVERRIDES,
-      }
+      return { ...existing, category: { id: categoryId } }
     }
 
     // if it doesn't exist, create a new one
     return await this.categorizationRepository.save({
       transaction: { id: transactionId },
       category: { id: categoryId },
-      source: CategorizationSource.USER_OVERRIDES,
-      confidence: null,
     })
   }
 }

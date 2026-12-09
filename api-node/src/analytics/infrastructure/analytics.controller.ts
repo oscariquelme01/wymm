@@ -1,63 +1,35 @@
 import { Controller, Get, Query } from '@nestjs/common'
-import GetAggregateUseCase from '../application/get-aggregate.use-case'
-import GetTimeseriesUseCase from '../application/get-timeseries.use-case'
-import GetCashflowUseCase from '../application/get-cashflow.use-case'
-import type { TransactionDirectionFilter } from 'src/transactions/domain/transactions.repository.interface'
+import { AnalyticsService } from '../application/analytics.service'
 
-/** Interim (replaced by analytics v2): the old type param maps to a direction. */
-const directionOf = (type?: string): TransactionDirectionFilter | undefined =>
-  type === 'INCOME' ? 'in' : type === 'EXPENSE' ? 'out' : undefined
-
+/**
+ * Income and spending computed by the rules in analytics/domain/units.ts.
+ * Dates are inclusive YYYY-MM-DD; categoryId includes its subcategories.
+ */
 @Controller('analytics')
 export class AnalyticsController {
-  constructor(
-    private readonly getAggregateUseCase: GetAggregateUseCase,
-    private readonly getTimeseriesUseCase: GetTimeseriesUseCase,
-    private readonly getCashflowUseCase: GetCashflowUseCase
-  ) {}
+  constructor(private readonly analytics: AnalyticsService) {}
 
-  @Get('aggregate')
-  async getAggregate(
-    @Query('startDate') startDate: string,
-    @Query('endDate') endDate: string,
-    @Query('type') type?: string,
+  @Get('summary')
+  summary(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
     @Query('categoryId') categoryId?: string
   ) {
-    return this.getAggregateUseCase.execute(
-      startDate ? new Date(startDate) : undefined,
-      endDate ? new Date(endDate) : undefined,
-      directionOf(type),
-      categoryId
-    )
+    return this.analytics.summary({ startDate, endDate, categoryId })
   }
 
   @Get('timeseries')
-  async getTimeseries(
-    @Query('startDate') startDate: string,
-    @Query('endDate') endDate: string,
-    @Query('interval') interval: 'day' | 'week' | 'month',
-    @Query('type') type?: string,
+  timeseries(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('interval') interval?: string,
     @Query('categoryId') categoryId?: string
   ) {
-    return this.getTimeseriesUseCase.execute(
+    return this.analytics.timeseries({
+      startDate,
+      endDate,
       interval,
-      startDate ? new Date(startDate) : undefined,
-      endDate ? new Date(endDate) : undefined,
-      directionOf(type),
-      categoryId
-    )
-  }
-
-  @Get('cashflow')
-  async getCashflow(
-    @Query('startDate') startDate: string,
-    @Query('endDate') endDate: string,
-    @Query('categoryId') categoryId?: string
-  ) {
-    return this.getCashflowUseCase.execute(
-      startDate ? new Date(startDate) : undefined,
-      endDate ? new Date(endDate) : undefined,
-      categoryId
-    )
+      categoryId,
+    })
   }
 }

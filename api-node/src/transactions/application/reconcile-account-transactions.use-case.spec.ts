@@ -1,6 +1,8 @@
 import { TestContext } from 'src/test/test-context'
 import { TransactionData } from 'src/banking/domain/IBanking-provider.interface'
 import { ReconcileAccountTransactionsUseCase } from './reconcile-account-transactions.use-case'
+import { TypeOrmAnalyticsReadModel } from 'src/analytics/infrastructure/typeorm-analytics-read-model'
+import { buildUnits } from 'src/analytics/domain/units'
 
 /**
  * Same scenarios as reconcile.spec.ts, but through Postgres: checks that what
@@ -163,7 +165,10 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
 
     await sync([], at(1))
     expect(await ctx.transactions.findAll({ accountId })).toHaveLength(0)
-    expect(await ctx.transactions.calculateTotal({ accountId })).toBe(0)
+    const analyticsRows = await new TypeOrmAnalyticsReadModel(
+      ctx.dataSource
+    ).findRows({})
+    expect(buildUnits(analyticsRows)).toEqual([]) // nothing counts in totals
     expect(await ctx.transactions.count()).toBe(1) // still stored, in its grace period
 
     const last = await sync([], at(4.5))

@@ -72,34 +72,16 @@ export class TypeORMTransactionsRepository
     const query = this.repository()
       .createQueryBuilder('transaction')
       .leftJoinAndSelect('transaction.account', 'account')
-      .leftJoinAndSelect('transaction.transactionCategorization', 'categorization')
+      .leftJoinAndSelect(
+        'transaction.transactionCategorization',
+        'categorization'
+      )
       .leftJoinAndSelect('categorization.category', 'category')
       .leftJoinAndSelect('transaction.group', 'group')
 
     this.buildOptionalQueryParams(query, optionalQueryParams)
 
     return await query.getMany()
-  }
-
-  async calculateTotal(
-    optionalQueryParams: OptionalQueryParams
-  ): Promise<number> {
-    const query = this.repository()
-      .createQueryBuilder('transaction')
-      // Interim (replaced by analytics v2): absolute sum, filter by direction.
-      .select('SUM(ABS(transaction.amount))', 'total')
-      .where(
-        'NOT EXISTS (SELECT 1 FROM "transactionGroups" g WHERE g.id = transaction.groupId AND g.source = \'transfer\')'
-      )
-
-    if (optionalQueryParams.categoryId) {
-      query.innerJoin('transaction.transactionCategorization', 'categorization')
-    }
-
-    this.buildOptionalQueryParams(query, optionalQueryParams)
-
-    const result = await query.getRawOne()
-    return result.total ? parseFloat(result.total) : 0
   }
 
   async findTransferPool(options: {
@@ -167,34 +149,5 @@ export class TypeORMTransactionsRepository
     }
 
     return query.getMany()
-  }
-
-  async getTimeseries(
-    interval: 'day' | 'week' | 'month',
-    optionalParams: OptionalQueryParams
-  ): Promise<{ date: Date; amount: number }[]> {
-    const query = this.repository()
-      .createQueryBuilder('transaction')
-      .select(`DATE_TRUNC(:interval, transaction.date)`, 'date') // Use alias 'date'
-      .addSelect('SUM(ABS(transaction.amount))', 'amount')
-      .where(
-        'NOT EXISTS (SELECT 1 FROM "transactionGroups" g WHERE g.id = transaction.groupId AND g.source = \'transfer\')'
-      )
-      .groupBy(`DATE_TRUNC(:interval, transaction.date)`)
-      .orderBy('date', 'ASC')
-      .setParameter('interval', interval)
-
-    if (optionalParams.categoryId) {
-      query.innerJoin('transaction.transactionCategorization', 'categorization')
-    }
-
-    this.buildOptionalQueryParams(query, optionalParams)
-
-    const result = await query.getRawMany()
-
-    return result.map((item) => ({
-      date: item.date,
-      amount: item.amount ? parseFloat(item.amount) : 0,
-    }))
   }
 }

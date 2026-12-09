@@ -1,13 +1,16 @@
 import { Module } from '@nestjs/common'
+import { CategoriesModule } from 'src/categories/categories.module'
 import { AnalyticsController } from './infrastructure/analytics.controller'
-import GetAggregateUseCase from './application/get-aggregate.use-case'
-import GetTimeseriesUseCase from './application/get-timeseries.use-case'
-import GetCashflowUseCase from './application/get-cashflow.use-case'
-import { TransactionsModule } from 'src/transactions/transactions.module'
+import { AnalyticsService } from './application/analytics.service'
+import { ANALYTICS_READ_MODEL } from './domain/analytics-read-model.interface'
+import { TypeOrmAnalyticsReadModel } from './infrastructure/typeorm-analytics-read-model'
 
 @Module({
-  imports: [TransactionsModule],
+  imports: [CategoriesModule],
   controllers: [AnalyticsController],
-  providers: [GetAggregateUseCase, GetTimeseriesUseCase, GetCashflowUseCase],
+  providers: [
+    AnalyticsService,
+    { provide: ANALYTICS_READ_MODEL, useClass: TypeOrmAnalyticsReadModel },
+  ],
 })
 export class AnalyticsModule {}

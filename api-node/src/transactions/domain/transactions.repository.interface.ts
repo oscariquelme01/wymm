@@ -20,12 +20,6 @@ export type OptionalQueryParams = {
 
 export interface TransactionsRepository extends BaseRepository<Transaction> {
   findAll(optionalParams: OptionalQueryParams): Promise<Transaction[]>
-  calculateTotal(optionalParams: OptionalQueryParams): Promise<number>
-
-  getTimeseries(
-    interval: 'day' | 'week' | 'month',
-    optionalParams: OptionalQueryParams
-  ): Promise<{ date: Date; amount: number }[]>
 
   /**
    * Every row (any account, grouped or not) with this absolute amount and

@@ -46,7 +46,7 @@ export class UpdateTransactionUseCase {
     )
     if (readOnly.length) {
       throw new BadRequestException(
-        `Only ${EDITABLE_FIELDS.join(' and ')} can be changed; ${readOnly.join(', ')} come from the bank`
+        `Only ${EDITABLE_FIELDS.join(' and ')} can be changed. Read-only (from the bank): ${readOnly.join(', ')}`
       )
     }
 

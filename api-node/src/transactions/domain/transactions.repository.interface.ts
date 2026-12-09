@@ -36,6 +36,11 @@ export interface TransactionsRepository extends BaseRepository<Transaction> {
     transferGroupId: string
   ): Promise<void>
 
+  findByIds(ids: string[]): Promise<Transaction[]>
+
+  /** Puts the rows in a group, or takes them out with null. */
+  setGroup(ids: string[], groupId: string | null): Promise<void>
+
   /**
    * Rows a sync of this account may need to match: everything dated on/after
    * `since` (all rows when null), every row currently marked missing, and any

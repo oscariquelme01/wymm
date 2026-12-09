@@ -5,7 +5,7 @@ import {
   TransactionsRepository,
   OptionalQueryParams,
 } from '../domain/transactions.repository.interface'
-import { Brackets, SelectQueryBuilder } from 'typeorm'
+import { Brackets, In, SelectQueryBuilder } from 'typeorm'
 
 export class TypeORMTransactionsRepository
   extends TypeORMBaseRepository<Transaction>
@@ -73,6 +73,7 @@ export class TypeORMTransactionsRepository
       .leftJoinAndSelect('transaction.account', 'account')
       .leftJoinAndSelect('transaction.transactionCategorization', 'categorization')
       .leftJoinAndSelect('categorization.category', 'category')
+      .leftJoinAndSelect('transaction.group', 'group')
 
     this.buildOptionalQueryParams(query, optionalQueryParams)
 
@@ -139,6 +140,16 @@ export class TypeORMTransactionsRepository
       .set({ transferGroupId })
       .whereInIds(transactionIds)
       .execute()
+  }
+
+  async findByIds(ids: string[]): Promise<Transaction[]> {
+    if (!ids.length) return []
+    return this.repository().findBy({ id: In(ids) })
+  }
+
+  async setGroup(ids: string[], groupId: string | null): Promise<void> {
+    if (!ids.length) return
+    await this.repository().update({ id: In(ids) }, { groupId })
   }
 
   async findForReconciliation(

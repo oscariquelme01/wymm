@@ -60,12 +60,17 @@ const TransactionsSchema = new EntitySchema<Transaction>({
       type: String,
       nullable: true,
     },
+    groupId: {
+      type: 'uuid',
+      nullable: true,
+    },
     transferGroupId: {
       type: String,
       nullable: true,
     },
   },
   indices: [
+    { name: 'IDX_transactions_groupId', columns: ['groupId'] },
     {
       name: 'UQ_transactions_account_entryReference',
       columns: ['account', 'entryReference'],
@@ -81,6 +86,13 @@ const TransactionsSchema = new EntitySchema<Transaction>({
         name: 'accountId',
       },
       onDelete: 'CASCADE',
+    },
+    group: {
+      type: 'many-to-one',
+      target: APP_MODULES.TRANSACTION_GROUPS,
+      joinColumn: { name: 'groupId' },
+      // Deleting a group (dissolving it) releases its members.
+      onDelete: 'SET NULL',
     },
     transactionCategorization: {
       type: 'one-to-one',

@@ -4,6 +4,10 @@ import {
   TRANSACTIONS_REPOSITORY,
   type TransactionsRepository,
 } from '../domain/transactions.repository.interface'
+import {
+  TRANSACTION_GROUPS_REPOSITORY,
+  type TransactionGroupsRepository,
+} from '../domain/transaction-groups.repository.interface'
 import { Transaction } from '../domain/transaction.entity'
 import {
   BankFields,
@@ -31,7 +35,9 @@ export class ReconcileAccountTransactionsUseCase {
 
   constructor(
     @Inject(TRANSACTIONS_REPOSITORY)
-    private readonly transactionsRepository: TransactionsRepository
+    private readonly transactionsRepository: TransactionsRepository,
+    @Inject(TRANSACTION_GROUPS_REPOSITORY)
+    private readonly groupsRepository: TransactionGroupsRepository
   ) {}
 
   async execute(
@@ -77,6 +83,14 @@ export class ReconcileAccountTransactionsUseCase {
   ) {
     for (const id of plan.deletes) {
       await this.transactionsRepository.delete({ id })
+    }
+    if (plan.deletes.length) {
+      // A group needs 2 members: one that lost a member to the bank dissolves.
+      const dissolved = await this.groupsRepository.dissolveUndersized()
+      if (dissolved.length)
+        this.logger.log(
+          `Account ${accountId}: dissolved ${dissolved.length} group(s) left with one transaction`
+        )
     }
     for (const id of plan.markMissing) {
       await this.transactionsRepository.update({ id }, { missingSince: now })

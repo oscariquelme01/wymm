@@ -1,6 +1,7 @@
 import { Account } from 'src/accounts/domain/account.entity'
 import BaseModel from 'src/db/domain/base.entity'
 import { TransactionCategorization } from './transaction-categorization.entity'
+import { TransactionGroup } from './transaction-group.entity'
 
 export interface Transaction extends BaseModel {
   /**
@@ -17,6 +18,10 @@ export interface Transaction extends BaseModel {
   account: Account
   transactionCategorization: TransactionCategorization
   transferGroupId?: string
+  /** The group this row belongs to, if any (at most one). */
+  groupId: string | null
+  /** Relation behind `groupId`; loaded by listings. */
+  group?: TransactionGroup | null
 
   // --- Bank snapshot, owned by sync reconciliation ---
   /** Bank id, stable per account when present. Null until the bank provides one. */

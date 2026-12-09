@@ -19,6 +19,10 @@ export class TypeORMCategoriesRepository
         `UPDATE "transactionsCategorization" SET "categoryId" = $2 WHERE "categoryId" = $1`,
         [id, parentId]
       )
+      await manager.query(
+        `UPDATE "transactionGroups" SET "categoryId" = $2 WHERE "categoryId" = $1`,
+        [id, parentId]
+      )
       await manager.query(`DELETE FROM "categories" WHERE "id" = $1`, [id])
     })
   }

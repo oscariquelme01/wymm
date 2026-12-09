@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm'
 import { join } from 'node:path'
 import { TypeORMAccountsRepository } from 'src/accounts/infrastructure/typeorm-accounts.repository'
 import { TypeORMTransactionsRepository } from 'src/transactions/infrastructure/typeorm-transactions.repository'
+import { TypeORMTransactionGroupsRepository } from 'src/transactions/infrastructure/typeorm-transaction-groups.repository'
 import { Account, AccountTypes } from 'src/accounts/domain/account.entity'
 import { Transaction } from 'src/transactions/domain/transaction.entity'
 import { DeepPartial } from 'src/db/domain/base.repository.interface'
@@ -18,6 +19,7 @@ export class TestContext {
 
   readonly accounts: TypeORMAccountsRepository
   readonly transactions: TypeORMTransactionsRepository
+  readonly groups: TypeORMTransactionGroupsRepository
 
   private constructor(
     container: StartedPostgreSqlContainer,
@@ -27,6 +29,7 @@ export class TestContext {
     this._dataSource = dataSource
     this.accounts = new TypeORMAccountsRepository(dataSource)
     this.transactions = new TypeORMTransactionsRepository(dataSource)
+    this.groups = new TypeORMTransactionGroupsRepository(dataSource)
   }
 
   get dataSource(): DataSource {
@@ -63,7 +66,7 @@ export class TestContext {
   async clean(): Promise<void> {
     // TRUNCATE with CASCADE handles FK ordering for us
     await this._dataSource.query(
-      `TRUNCATE "transactionsCategorization", "transactions", "accounts", "sessions" CASCADE`
+      `TRUNCATE "transactionsCategorization", "transactionGroups", "transactions", "accounts", "sessions" CASCADE`
     )
     // The static roots come from the migration and stay; user categories go.
     await this._dataSource.query(

@@ -13,13 +13,22 @@ export class Initial1796812125477 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`)
     await queryRunner.query(
-      `CREATE TABLE "transactions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "amount" numeric NOT NULL, "currency" character varying NOT NULL, "date" TIMESTAMP NOT NULL, "description" character varying NOT NULL, "entryReference" character varying, "bankStatus" character varying, "fingerprint" character varying, "valueDate" date, "bookingDate" date, "transactionDate" date, "missingSince" TIMESTAMP, "creditorName" character varying, "debtorName" character varying, "transferGroupId" character varying, "accountId" uuid, CONSTRAINT "PK_a219afd8dd77ed80f5a862f1db9" PRIMARY KEY ("id"))`
+      `CREATE TABLE "transactions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "amount" numeric NOT NULL, "currency" character varying NOT NULL, "date" TIMESTAMP NOT NULL, "description" character varying NOT NULL, "entryReference" character varying, "bankStatus" character varying, "fingerprint" character varying, "valueDate" date, "bookingDate" date, "transactionDate" date, "missingSince" TIMESTAMP, "creditorName" character varying, "debtorName" character varying, "groupId" uuid, "transferGroupId" character varying, "accountId" uuid, CONSTRAINT "PK_a219afd8dd77ed80f5a862f1db9" PRIMARY KEY ("id"))`
+    )
+    await queryRunner.query(
+      `CREATE INDEX "IDX_transactions_groupId" ON "transactions" ("groupId") `
     )
     await queryRunner.query(
       `CREATE UNIQUE INDEX "UQ_transactions_account_entryReference" ON "transactions" ("accountId", "entryReference") WHERE "entryReference" IS NOT NULL`
     )
     await queryRunner.query(
       `CREATE TABLE "transactionsCategorization" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "transactionId" uuid, "categoryId" uuid NOT NULL, CONSTRAINT "REL_a29bf594ebe0eb039347bdcaed" UNIQUE ("transactionId"), CONSTRAINT "PK_9713c742e0f5670d169c4b9e004" PRIMARY KEY ("id"))`
+    )
+    await queryRunner.query(
+      `CREATE TYPE "public"."transactionGroups_source_enum" AS ENUM('user', 'transfer')`
+    )
+    await queryRunner.query(
+      `CREATE TABLE "transactionGroups" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying, "categoryId" uuid, "anchorTransactionId" uuid, "source" "public"."transactionGroups_source_enum" NOT NULL DEFAULT 'user', CONSTRAINT "PK_31484bfdbc0cfcf4f57e85741c9" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
       `CREATE TABLE "sessions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "expiresAt" TIMESTAMP NOT NULL, "sessionId" character varying NOT NULL, CONSTRAINT "PK_3238ef96f18b355b671619111bc" PRIMARY KEY ("id"))`
@@ -40,10 +49,19 @@ export class Initial1796812125477 implements MigrationInterface {
       `ALTER TABLE "transactions" ADD CONSTRAINT "FK_26d8aec71ae9efbe468043cd2b9" FOREIGN KEY ("accountId") REFERENCES "accounts"("id") ON DELETE CASCADE ON UPDATE NO ACTION`
     )
     await queryRunner.query(
+      `ALTER TABLE "transactions" ADD CONSTRAINT "FK_5f44dd61ef2add2509bdc56f91c" FOREIGN KEY ("groupId") REFERENCES "transactionGroups"("id") ON DELETE SET NULL ON UPDATE NO ACTION`
+    )
+    await queryRunner.query(
       `ALTER TABLE "transactionsCategorization" ADD CONSTRAINT "FK_a29bf594ebe0eb039347bdcaed2" FOREIGN KEY ("transactionId") REFERENCES "transactions"("id") ON DELETE CASCADE ON UPDATE NO ACTION`
     )
     await queryRunner.query(
       `ALTER TABLE "transactionsCategorization" ADD CONSTRAINT "FK_421acfccf56aed585e34c1db017" FOREIGN KEY ("categoryId") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactionGroups" ADD CONSTRAINT "FK_5bfe01973e06174850171a7f88c" FOREIGN KEY ("categoryId") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactionGroups" ADD CONSTRAINT "FK_9aca19fde19c5d924f0bbea4735" FOREIGN KEY ("anchorTransactionId") REFERENCES "transactions"("id") ON DELETE SET NULL ON UPDATE NO ACTION`
     )
     await queryRunner.query(
       `ALTER TABLE "categories" ADD CONSTRAINT "FK_9a6f051e66982b5f0318981bcaa" FOREIGN KEY ("parentId") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`
@@ -66,10 +84,19 @@ export class Initial1796812125477 implements MigrationInterface {
       `ALTER TABLE "categories" DROP CONSTRAINT "FK_9a6f051e66982b5f0318981bcaa"`
     )
     await queryRunner.query(
+      `ALTER TABLE "transactionGroups" DROP CONSTRAINT "FK_9aca19fde19c5d924f0bbea4735"`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactionGroups" DROP CONSTRAINT "FK_5bfe01973e06174850171a7f88c"`
+    )
+    await queryRunner.query(
       `ALTER TABLE "transactionsCategorization" DROP CONSTRAINT "FK_421acfccf56aed585e34c1db017"`
     )
     await queryRunner.query(
       `ALTER TABLE "transactionsCategorization" DROP CONSTRAINT "FK_a29bf594ebe0eb039347bdcaed2"`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactions" DROP CONSTRAINT "FK_5f44dd61ef2add2509bdc56f91c"`
     )
     await queryRunner.query(
       `ALTER TABLE "transactions" DROP CONSTRAINT "FK_26d8aec71ae9efbe468043cd2b9"`
@@ -79,10 +106,15 @@ export class Initial1796812125477 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "categories"`)
     await queryRunner.query(`DROP TYPE "public"."categories_kind_enum"`)
     await queryRunner.query(`DROP TABLE "sessions"`)
+    await queryRunner.query(`DROP TABLE "transactionGroups"`)
+    await queryRunner.query(
+      `DROP TYPE "public"."transactionGroups_source_enum"`
+    )
     await queryRunner.query(`DROP TABLE "transactionsCategorization"`)
     await queryRunner.query(
       `DROP INDEX "public"."UQ_transactions_account_entryReference"`
     )
+    await queryRunner.query(`DROP INDEX "public"."IDX_transactions_groupId"`)
     await queryRunner.query(`DROP TABLE "transactions"`)
   }
 }

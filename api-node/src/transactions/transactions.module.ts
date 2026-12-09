@@ -11,14 +11,29 @@ import { TypeORMTransactionCategorizationRepository } from './infrastructure/typ
 import TransactionsCategorizationSchema from './infrastructure/typeorm-transactions-categorization.schema'
 import { ReconcileAccountTransactionsUseCase } from './application/reconcile-account-transactions.use-case'
 import { CategoriesModule } from 'src/categories/categories.module'
+import { DbModule } from 'src/db/db.module'
+import TransactionGroupsSchema from './infrastructure/typeorm-transaction-groups.schema'
+import { TRANSACTION_GROUPS_REPOSITORY } from './domain/transaction-groups.repository.interface'
+import { TypeORMTransactionGroupsRepository } from './infrastructure/typeorm-transaction-groups.repository'
+import { TransactionGroupsService } from './application/transaction-groups.service'
+import { TransactionGroupsController } from './infrastructure/transaction-groups.controller'
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TransactionsSchema, TransactionsCategorizationSchema]), CategoriesModule],
-  controllers: [TransactionsController],
+  imports: [
+    TypeOrmModule.forFeature([
+      TransactionsSchema,
+      TransactionsCategorizationSchema,
+      TransactionGroupsSchema,
+    ]),
+    CategoriesModule,
+    DbModule,
+  ],
+  controllers: [TransactionsController, TransactionGroupsController],
   providers: [
     ReconcileAccountTransactionsUseCase,
     GetTransactionsUseCase,
     UpdateTransactionUseCase,
+    TransactionGroupsService,
     {
       provide: TRANSACTIONS_REPOSITORY,
       useClass: TypeORMTransactionsRepository,
@@ -27,7 +42,17 @@ import { CategoriesModule } from 'src/categories/categories.module'
       provide: TRANSACTIONS_CATEGORIZATION_REPOSITORY,
       useClass: TypeORMTransactionCategorizationRepository,
     },
+    {
+      provide: TRANSACTION_GROUPS_REPOSITORY,
+      useClass: TypeORMTransactionGroupsRepository,
+    },
   ],
-  exports: [TRANSACTIONS_REPOSITORY, TRANSACTIONS_CATEGORIZATION_REPOSITORY, ReconcileAccountTransactionsUseCase],
+  exports: [
+    TRANSACTIONS_REPOSITORY,
+    TRANSACTIONS_CATEGORIZATION_REPOSITORY,
+    TRANSACTION_GROUPS_REPOSITORY,
+    ReconcileAccountTransactionsUseCase,
+    TransactionGroupsService,
+  ],
 })
 export class TransactionsModule {}

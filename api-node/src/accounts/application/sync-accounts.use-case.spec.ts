@@ -60,7 +60,7 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
     await ctx.clean()
     bank = new FakeBank()
     useCase = new SyncAccountsUseCase(
-      new ReconcileAccountTransactionsUseCase(ctx.transactions),
+      new ReconcileAccountTransactionsUseCase(ctx.transactions, ctx.groups),
       new DetectTransferUseCase(ctx.transactions, ctx.accounts),
       new TypeOrmTransactionManager(ctx.dataSource),
       bank as unknown as IBankingProvider,

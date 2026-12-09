@@ -43,7 +43,10 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
 
   beforeAll(async () => {
     ctx = await TestContext.create()
-    useCase = new ReconcileAccountTransactionsUseCase(ctx.transactions)
+    useCase = new ReconcileAccountTransactionsUseCase(
+      ctx.transactions,
+      ctx.groups
+    )
   }, 120_000)
 
   afterAll(async () => {
@@ -73,6 +76,28 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
       bookingDate: '2026-12-09',
     })
     expect(rows[0].transactionCategorization?.category?.name).toBe('Food')
+  })
+
+  it('dissolves a group when the bank removes one of its two members (A3)', async () => {
+    const bizum = iceCream({
+      entryReference: 'BIZUM',
+      direction: 'CRDT',
+      amount: 3,
+      description: 'BIZUM DE JORGE CONCEPTO helado',
+    })
+    const first = await sync([iceCream(), bizum], T0)
+    const ids = first.inserted.map((row) => row.transaction.id!)
+    const group = await ctx.groups.save({ source: 'user' })
+    await ctx.transactions.setGroup(ids, group.id!)
+
+    await sync([bizum], at(1)) // the id-less card payment vanished: hidden
+    expect(await ctx.groups.count()).toBe(1) // still grouped during grace
+
+    await sync([bizum], at(4.5)) // grace over: deleted
+    expect(await ctx.groups.count()).toBe(0)
+    const [left] = await ctx.transactions.findAll({ accountId })
+    expect(left.entryReference).toBe('BIZUM')
+    expect(left.groupId).toBeNull()
   })
 
   it('stores amounts signed: money out negative, money in positive', async () => {

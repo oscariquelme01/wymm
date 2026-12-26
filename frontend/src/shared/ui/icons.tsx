@@ -1,0 +1,29 @@
+import type { SVGProps } from 'react'
+
+// Icons from the design: a 20×20 grid, 1.5 strokes in the current colour. Size with width/height.
+export type IconProps = SVGProps<SVGSVGElement>
+
+function Icon({ children, ...props }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={20}
+      height={20}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      {children}
+    </svg>
+  )
+}
+
+export const ChevronDownIcon = (props: IconProps) => <Icon {...props}><path d="M5 8l5 5 5-5" /></Icon>
+export const ChevronRightIcon = (props: IconProps) => <Icon {...props}><path d="M8 5l5 5-5 5" /></Icon>
+export const ArrowRightIcon = (props: IconProps) => <Icon {...props}><path d="M4 10h12M11 5l5 5-5 5" /></Icon>
+export const BackIcon = (props: IconProps) => <Icon {...props}><path d="M12 4l-6 6 6 6" /></Icon>
+export const CheckIcon = (props: IconProps) => <Icon {...props}><path d="M4 10.5l4 4 8-9" /></Icon>

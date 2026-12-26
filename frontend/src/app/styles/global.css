@@ -53,6 +53,9 @@
   --color-chart-5: #7e7e7e;
   --color-chart-6: #ffffff;
   --color-chart-7: #a0a0a0;
+  /* Not in the design (it drew seven categories); for Housing and Gifts. */
+  --color-chart-8: #b5856a;
+  --color-chart-9: #c9f2e6;
 
   --font-sans: Geist, Inter, system-ui, sans-serif;
   /* Raw bank descriptions. */

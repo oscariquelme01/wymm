@@ -1,10 +1,16 @@
+import { useEffect } from 'react'
 import { Outlet } from 'react-router'
+import { useCatchUpCountStore } from '@entities/catch-up'
 import { BottomTabs, NavRail, Sidebar } from '@widgets/app-nav'
 
 /** The nav for the screen size around the current page. */
 export function AppShell() {
-  // TODO(catch-up): the count of items to review, once the catch-up entity exists.
-  const catchUpCount = undefined
+  const catchUpCount = useCatchUpCountStore((state) => state.count.data ?? undefined)
+  const loadCount = useCatchUpCountStore((state) => state.loadCount)
+
+  useEffect(() => {
+    void loadCount()
+  }, [loadCount])
 
   return (
     <div className="flex min-h-dvh">

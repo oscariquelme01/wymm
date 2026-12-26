@@ -1,4 +1,4 @@
 import { setupServer } from 'msw/node'
+import { handlers } from './handlers'
 
-// No default handlers: each test declares the API responses it relies on (`server.use(...)`).
-export const server = setupServer()
+export const server = setupServer(...handlers)

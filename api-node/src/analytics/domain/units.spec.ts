@@ -187,11 +187,13 @@ describe('analytics units', () => {
     expect(summary.spending).toBe(1)
   })
 
-  it('buckets by day, ISO week (Monday) and month', () => {
+  it('buckets by day, ISO week (Monday), month and year', () => {
     expect(bucketOf('2026-11-08', 'day')).toBe('2026-11-08')
     expect(bucketOf('2026-11-08', 'week')).toBe('2026-11-02') // Sunday -> Monday before
     expect(bucketOf('2026-11-09', 'week')).toBe('2026-11-09') // Monday
     expect(bucketOf('2026-11-08', 'month')).toBe('2026-11-01')
+    expect(bucketOf('2026-12-31', 'year')).toBe('2026-01-01')
+    expect(bucketOf('2027-01-01', 'year')).toBe('2027-01-01')
 
     const points = timeseries(
       buildUnits([
@@ -212,6 +214,35 @@ describe('analytics units', () => {
       },
       {
         date: '2026-11-01',
+        income: 100,
+        spending: 0,
+        net: 100,
+        unreviewedCount: 1,
+      },
+    ])
+  })
+
+  it('yearly timeseries: one point per year with data, oldest first', () => {
+    const points = timeseries(
+      buildUnits([
+        row({ amount: 100, date: '2027-03-01', categoryId: 'salary' }),
+        row({ amount: -10, date: '2025-12-31', categoryId: 'food' }),
+        row({ amount: -5, date: '2025-01-01', categoryId: 'food' }),
+        row({ amount: -1, date: '2027-12-31' }),
+      ]),
+      tree,
+      'year'
+    )
+    expect(points).toEqual([
+      {
+        date: '2025-01-01',
+        income: 0,
+        spending: 15,
+        net: -15,
+        unreviewedCount: 0,
+      },
+      {
+        date: '2027-01-01',
         income: 100,
         spending: 0,
         net: 100,

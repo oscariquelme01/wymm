@@ -257,12 +257,14 @@ export function summarize(
   }
 }
 
-export type Interval = 'day' | 'week' | 'month'
+export type Interval = 'day' | 'week' | 'month' | 'year'
+export const INTERVALS: Interval[] = ['day', 'week', 'month', 'year']
 
 /** Start of the bucket a YYYY-MM-DD date falls in (weeks start on Monday). */
 export function bucketOf(date: string, interval: Interval): string {
   if (interval === 'day') return date
   if (interval === 'month') return `${date.slice(0, 7)}-01`
+  if (interval === 'year') return `${date.slice(0, 4)}-01-01`
   const day = new Date(`${date}T00:00:00Z`)
   const sinceMonday = (day.getUTCDay() + 6) % 7
   day.setUTCDate(day.getUTCDate() - sinceMonday)

@@ -3,6 +3,7 @@ import {
   ACCOUNTS_REPOSITORY,
   type AccountsRepository,
 } from '../domain/accounts.repository.interface'
+import { AccountView, toAccountView } from './account-view'
 
 @Injectable()
 export class GetAccountsUseCase {
@@ -11,7 +12,8 @@ export class GetAccountsUseCase {
     private readonly accountsRepository: AccountsRepository
   ) {}
 
-  async execute() {
-    return await this.accountsRepository.find()
+  async execute(): Promise<AccountView[]> {
+    const accounts = await this.accountsRepository.find()
+    return accounts.map(toAccountView)
   }
 }

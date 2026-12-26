@@ -11,7 +11,6 @@ import {
   SESSIONS_REPOSITORY,
   type SessionsRepository,
 } from 'src/sessions/domain/sessions.repository.interface'
-import { AccountTypes } from 'src/accounts/domain/account.entity'
 
 export default class AuthorizeBankUseCase {
   private readonly logger = new Logger(AuthorizeBankUseCase.name)
@@ -30,7 +29,7 @@ export default class AuthorizeBankUseCase {
     const sessionData = await this.bankingProvider.authorizeSession(code)
 
     this.logger.debug(
-      `Saving sessionId ${sessionData.sessionId} to DB. Session expires in ${sessionData.validUntil}`
+      `Saving sessionId ${sessionData.sessionId} to DB. Session expires in ${String(sessionData.validUntil)}`
     )
     const sessionEntry = await this.sessionsRepository.save({
       sessionId: sessionData.sessionId,
@@ -57,7 +56,7 @@ export default class AuthorizeBankUseCase {
           currency: 'EUR',
           iban: accountData.iban,
           institution: accountData.institution,
-          session: { id: sessionEntry.id }
+          session: { id: sessionEntry.id },
         })
       } else {
         this.logger.debug(`Account does not exist. Creating new account.`)
@@ -67,7 +66,7 @@ export default class AuthorizeBankUseCase {
           currency: 'EUR',
           externalId: accountData.id,
           balance: 0,
-          type: AccountTypes.NEEDS, // TODO: change this!!
+          role: null, // assigned by the user (PATCH /accounts/:id)
           iban: accountData.iban,
           institution: accountData.institution,
           session: { id: sessionEntry.id },

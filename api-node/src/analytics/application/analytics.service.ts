@@ -12,6 +12,7 @@ import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions
 import {
   buildUnits,
   Interval,
+  INTERVALS,
   Summary,
   summarize,
   timeseries,
@@ -25,7 +26,6 @@ export type AnalyticsQuery = {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-const INTERVALS: Interval[] = ['day', 'week', 'month']
 
 @Injectable()
 export class AnalyticsService {

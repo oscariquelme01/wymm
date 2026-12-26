@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { TypeORMAccountsRepository } from 'src/accounts/infrastructure/typeorm-accounts.repository'
 import { TypeORMTransactionsRepository } from 'src/transactions/infrastructure/typeorm-transactions.repository'
 import { TypeORMTransactionGroupsRepository } from 'src/transactions/infrastructure/typeorm-transaction-groups.repository'
-import { Account, AccountTypes } from 'src/accounts/domain/account.entity'
+import { Account } from 'src/accounts/domain/account.entity'
 import { Transaction } from 'src/transactions/domain/transaction.entity'
 import { DeepPartial } from 'src/db/domain/base.repository.interface'
 import { Category } from 'src/categories/domain/category.entity'
@@ -98,7 +98,7 @@ export class TestContext {
     return repo.save({
       name: 'Test Account',
       currency: 'EUR',
-      type: AccountTypes.WANTS,
+      role: null,
       institution: 'Test Bank',
       balance: 1000,
       externalId: `ext-${Date.now()}-${Math.random()}`,

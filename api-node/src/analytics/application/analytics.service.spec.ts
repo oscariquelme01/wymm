@@ -108,12 +108,47 @@ describe('AnalyticsService (Postgres)', () => {
     await expect(service.summary({ startDate: 'nope' })).rejects.toThrow(
       BadRequestException
     )
-    await expect(service.timeseries({ interval: 'year' })).rejects.toThrow(
+    await expect(service.timeseries({ interval: 'quarter' })).rejects.toThrow(
       BadRequestException
     )
     // Older clients send full timestamps: only the day is used.
     await expect(
       service.summary({ startDate: '2026-11-01T00:00:00.000Z' })
     ).resolves.toMatchObject({ spending: 0 })
+  })
+
+  it('buckets by year, a group on its main transaction year', async () => {
+    const account = await ctx.seedAccount()
+    const food = await ctx.rootId('food_dining')
+    const seed = (amount: number, date: string) =>
+      ctx.seedTransaction(account.id!, {
+        amount,
+        date: new Date(`${date}T00:00:00Z`),
+      })
+
+    // Dinner on Dec 30, the Bizum paying part of it back in January.
+    const dinner = await seed(-100, '2025-12-30')
+    const bizum = await seed(40, '2026-01-02')
+    const group = await ctx.groups.save({ categoryId: food })
+    await ctx.transactions.setGroup([dinner.id!, bizum.id!], group.id!)
+    const coffee = await seed(-3, '2026-02-01')
+    await categorize(coffee.id!, food)
+
+    expect(await service.timeseries({ interval: 'year' })).toEqual([
+      {
+        date: '2025-01-01',
+        income: 0,
+        spending: 60,
+        net: -60,
+        unreviewedCount: 0,
+      },
+      {
+        date: '2026-01-01',
+        income: 0,
+        spending: 3,
+        net: -3,
+        unreviewedCount: 0,
+      },
+    ])
   })
 })

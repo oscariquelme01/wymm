@@ -54,6 +54,11 @@ it('the whole application boots and maps its routes', async () => {
         '/groups',
         '/groups/:id',
         '/categories',
+        '/accounts',
+        '/accounts/:id',
+        '/analytics/summary',
+        '/analytics/timeseries',
+        '/catch-up/count',
       ])
     )
   } finally {

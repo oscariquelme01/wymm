@@ -1,5 +1,5 @@
 import { EntitySchema } from 'typeorm'
-import { Account, AccountTypes } from '../domain/account.entity'
+import { Account, ACCOUNT_ROLES } from '../domain/account.entity'
 import { APP_MODULES } from 'src/common/app-constants'
 import BaseSchema from 'src/db/infrastructure/typeorm-base.schema'
 
@@ -14,15 +14,21 @@ const AccountsSchema = new EntitySchema<Account>({
     currency: {
       type: String,
     },
-    type: {
+    role: {
       type: 'enum',
-      enum: AccountTypes,
+      enum: ACCOUNT_ROLES,
+      nullable: true,
     },
     institution: {
       type: String,
     },
     balance: {
       type: 'decimal',
+      transformer: {
+        to: (value: number) => value,
+        from: (value: string | null) =>
+          value === null ? 0 : parseFloat(value),
+      },
     },
     externalId: {
       type: String,
@@ -31,6 +37,15 @@ const AccountsSchema = new EntitySchema<Account>({
       type: String,
     },
   },
+  indices: [
+    // At most one treasury account (also checked by UpdateAccountUseCase).
+    {
+      name: 'UQ_accounts_treasury',
+      columns: ['role'],
+      unique: true,
+      where: `"role" = 'treasury'`,
+    },
+  ],
   relations: {
     session: {
       type: 'many-to-one',

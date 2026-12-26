@@ -40,10 +40,13 @@ export class Initial1796812125477 implements MigrationInterface {
       `CREATE TABLE "categories" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying NOT NULL, "parentId" uuid, "kind" "public"."categories_kind_enum", "systemKey" character varying, CONSTRAINT "UQ_888d1c1976bdcff321139dfc24c" UNIQUE ("systemKey"), CONSTRAINT "CHK_categories_root_shape" CHECK (("systemKey" IS NULL AND "kind" IS NULL AND "parentId" IS NOT NULL) OR ("systemKey" IS NOT NULL AND "kind" IS NOT NULL AND "parentId" IS NULL)), CONSTRAINT "PK_24dbc6126a28ff948da33e97d3b" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
-      `CREATE TYPE "public"."accounts_type_enum" AS ENUM('wants', 'needs', 'investments')`
+      `CREATE TYPE "public"."accounts_role_enum" AS ENUM('treasury', 'needs', 'wants')`
     )
     await queryRunner.query(
-      `CREATE TABLE "accounts" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying NOT NULL, "currency" character varying NOT NULL, "type" "public"."accounts_type_enum" NOT NULL, "institution" character varying NOT NULL, "balance" numeric NOT NULL, "externalId" character varying NOT NULL, "iban" character varying NOT NULL, "sessionId" uuid, CONSTRAINT "PK_5a7a02c20412299d198e097a8fe" PRIMARY KEY ("id"))`
+      `CREATE TABLE "accounts" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying NOT NULL, "currency" character varying NOT NULL, "role" "public"."accounts_role_enum", "institution" character varying NOT NULL, "balance" numeric NOT NULL, "externalId" character varying NOT NULL, "iban" character varying NOT NULL, "sessionId" uuid, CONSTRAINT "PK_5a7a02c20412299d198e097a8fe" PRIMARY KEY ("id"))`
+    )
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "UQ_accounts_treasury" ON "accounts" ("role") WHERE "role" = 'treasury'`
     )
     await queryRunner.query(
       `ALTER TABLE "transactions" ADD CONSTRAINT "FK_26d8aec71ae9efbe468043cd2b9" FOREIGN KEY ("accountId") REFERENCES "accounts"("id") ON DELETE CASCADE ON UPDATE NO ACTION`
@@ -101,8 +104,9 @@ export class Initial1796812125477 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "transactions" DROP CONSTRAINT "FK_26d8aec71ae9efbe468043cd2b9"`
     )
+    await queryRunner.query(`DROP INDEX "public"."UQ_accounts_treasury"`)
     await queryRunner.query(`DROP TABLE "accounts"`)
-    await queryRunner.query(`DROP TYPE "public"."accounts_type_enum"`)
+    await queryRunner.query(`DROP TYPE "public"."accounts_role_enum"`)
     await queryRunner.query(`DROP TABLE "categories"`)
     await queryRunner.query(`DROP TYPE "public"."categories_kind_enum"`)
     await queryRunner.query(`DROP TABLE "sessions"`)

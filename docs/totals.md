@@ -12,7 +12,9 @@
 - **Unreviewed:** uncategorized rows, uncategorized groups and non-EUR amounts never count as income or spending. They're reported separately as `unreviewed`.
 - **Hidden rows:** rows the bank stopped returning (`missingSince`) don't count at all.
 - **Transfers between your own accounts** are grouped into Transfers automatically. That only happens when the pair is unambiguous: opposite signs, same amount and currency, at most 3 days apart, neither leg already grouped.
+- **Catch-up count:** what's waiting for review. One item per uncategorized ungrouped row, plus one per uncategorized group (members' own categories don't matter). Hidden rows don't count. All accounts, all time. Unknown categories and non-EUR amounts are still `unreviewed` in totals, but aren't catch-up items.
 - **API:**
   - `GET /analytics/summary?startDate&endDate&categoryId` returns income, spending, net, excluded, unreviewed and per-category totals. A category's totals include its subcategories.
-  - `GET /analytics/timeseries?...&interval=day|week|month`
+  - `GET /analytics/timeseries?...&interval=day|week|month|year` returns one point per bucket with data, oldest first. Buckets start on the day, the Monday, the 1st of the month or January 1st.
+  - `GET /catch-up/count` returns `{ count }`.
 - **Code:** the rules are in `api-node/src/analytics/domain/units.ts`, and the spec's examples are tested in `units.spec.ts`.

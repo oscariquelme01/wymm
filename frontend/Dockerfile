@@ -1,12 +1,12 @@
 ###################
 # BUILD
 ###################
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
 RUN npm run build
@@ -18,7 +18,7 @@ FROM nginx:alpine
 
 COPY --from=build /app/dist /usr/share/nginx/html
 
-# SPA routing: redirect all requests to index.html
+# SPA routing, and `/api/` to the API (the front end's `VITE_API_BASE_URL` default).
 RUN echo 'server { \
     listen 80; \
     server_name _; \

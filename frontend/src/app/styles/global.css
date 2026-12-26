@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Dark only, as designed (WIMM Redesign.html). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette and type from the design. Names say what a colour is for, not what it looks like. */
+@theme {
+  /* Page background; also the text colour on accent, positive and white fills. */
+  --color-background: #101010;
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #a0a0a0;
+  /* Catch-up queue items already done. */
+  --color-done-foreground: #8b8b8b;
+
+  /* Desktop's content panel, right of the sidebar. */
+  --color-panel: #141414;
+  /* Search field, the transaction's key/value card. */
+  --color-surface-sunken: #161616;
+  /* Catch-up card, dialogs, the desktop drawer, secondary buttons. */
+  --color-surface: #1c1c1c;
+  /* Tablet rail's current item. */
+  --color-rail-active: #1f1f1f;
+  /* Selected or hovered row, chart column, option; also the hairline under headers and phone rows. */
+  --color-divider: #232323;
+  --color-row-selected: #262626;
+  /* Table rows on tablet and desktop. */
+  --color-row-border: #202020;
+  /* Between sections, under table headers, around the desktop panel. */
+  --color-border: #282828;
+  /* Buttons, chips, segmented controls, cards, dialogs. */
+  --color-border-control: #343434;
+  /* Text inputs, comboboxes; the chart's zero line. */
+  --color-border-input: #4a4a4a;
+  --color-track: #2a2a2a;
+
+  /* Calls to action and things waiting on you (the catch-up count). */
+  --color-accent: #ffc799;
+  --color-accent-foreground: #101010;
+  /* Money in (`+€…`), "In" bars, net ≥ 0. Money out is plain foreground with `−`. */
+  --color-positive: #99ffe4;
+  /* "Out" bars, net < 0. */
+  --color-outflow: #d08b5b;
+  /* Treasury's Critical status. */
+  --color-critical: #ff8080;
+  --color-scrim: rgb(0 0 0 / 0.65);
+
+  /* Categorical series, in the order the design assigns them. */
+  --color-chart-1: #99ffe4;
+  --color-chart-2: #d08b5b;
+  --color-chart-3: #4fa08c;
+  --color-chart-4: #ffc799;
+  --color-chart-5: #7e7e7e;
+  --color-chart-6: #ffffff;
+  --color-chart-7: #a0a0a0;
+
+  --font-sans: Geist, Inter, system-ui, sans-serif;
+  /* Raw bank descriptions. */
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  /* Segmented items and sidebar rows · inputs and chips · buttons and search · banners · cards and dialogs. */
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  /* Phone below `md`, tablet rail from `md`, desktop sidebar from `xl`. */
+  --breakpoint-md: 48rem;
+  --breakpoint-xl: 80rem;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-background);
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Desktop's base size is one step down. */
+  @media (width >= 80rem) {
+    body {
+      font-size: 14px;
+    }
+  }
+
+  /* 16px keeps iOS from zooming into focused fields. */
+  input, select, textarea {
+    font-size: 16px;
+  }
+
+  *, ::before, ::after {
+    border-color: var(--color-border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}

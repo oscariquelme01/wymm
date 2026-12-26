@@ -164,14 +164,23 @@ api.install: ## Install API dependencies
 # Frontend (React + Vite) — Local development (outside Docker)
 # ============================================================================
 
-frontend.dev: ## Start frontend dev server (local)
+frontend.dev: ## Start frontend dev server (local, /api proxied to localhost:3000)
 	npm run dev --prefix frontend
+
+frontend.dev.mock: ## Start frontend dev server on mock data (no API needed)
+	npm run dev:mock --prefix frontend
 
 frontend.build: ## Build frontend for production
 	npm run build --prefix frontend
 
-frontend.lint: ## Lint frontend source
+frontend.lint: ## Lint frontend source (eslint + FSD rules)
 	npm run lint --prefix frontend
+
+frontend.test: ## Run frontend tests
+	npm run test:ci --prefix frontend
+
+frontend.typecheck: ## Typecheck frontend
+	npm run typecheck --prefix frontend
 
 frontend.preview: ## Preview production build locally
 	npm run preview --prefix frontend

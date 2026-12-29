@@ -17,6 +17,7 @@ import { DetectTransferUseCase } from './detect-transfer.use-case'
 import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions'
 import { addDays } from 'src/transactions/domain/reconciliation/dates'
 import { ReconcilePlan } from 'src/transactions/domain/reconciliation/reconcile'
+import { SuggestTransactionsUseCase } from 'src/catch-up/application/suggest-transactions.use-case'
 
 /**
  * Every sync (cron, manual, first one after connecting a bank) fetches a window
@@ -94,7 +95,8 @@ export default class SyncAccountsUseCase {
     @Inject(BANKING_PROVIDER)
     private readonly bankingProvider: IBankingProvider,
     @Inject(ACCOUNTS_REPOSITORY)
-    private readonly accountsRepository: AccountsRepository
+    private readonly accountsRepository: AccountsRepository,
+    private readonly suggestTransactionsUseCase: SuggestTransactionsUseCase
   ) {}
 
   async execute(options: SyncOptions = {}): Promise<SyncResult> {
@@ -181,12 +183,18 @@ export default class SyncAccountsUseCase {
       }
       return reconciled
     }
-    const { plan } = dryRun
+    const { plan, inserted } = dryRun
       ? await reconcileAccount()
       : await this.inTransaction(true, reconcileAccount)
 
     // Balance is informational: its failure must not undo a good transaction sync.
     if (!dryRun) await this.syncBalance(account)
+    // LLM names/categories for the new unreviewed rows; never fails the sync.
+    if (!dryRun && inserted.length) {
+      await this.suggestTransactionsUseCase.execute(
+        inserted.map(({ transaction }) => transaction.id!)
+      )
+    }
 
     const updated = { entry_reference: 0, fingerprint: 0, near_identical: 0 }
     for (const update of plan.updates) updated[update.reason]++

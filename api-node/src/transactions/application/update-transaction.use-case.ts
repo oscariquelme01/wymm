@@ -16,13 +16,13 @@ import { Transaction } from '../domain/transaction.entity'
 
 /** What a user may change. Amount, dates, account etc. always come from the bank. */
 export type UpdateTransactionInput = {
-  /** A display name; the bank's original stays in the fingerprint. */
-  description?: unknown
+  /** A display name (string), or null to show the bank's description again. */
+  name?: unknown
   /** A category id, or null to make the transaction uncategorized again. */
   categoryId?: unknown
 }
 
-const EDITABLE_FIELDS = ['description', 'categoryId']
+const EDITABLE_FIELDS = ['name', 'categoryId']
 
 @Injectable()
 export class UpdateTransactionUseCase {
@@ -53,13 +53,13 @@ export class UpdateTransactionUseCase {
     const transaction = await this.transactionsRepository.findOneBy({ id })
     if (!transaction) throw new EntityNotFoundException('Transaction', id)
 
-    if (input.description !== undefined) {
-      if (typeof input.description !== 'string' || !input.description.trim()) {
-        throw new BadRequestException('description must be a non-empty string')
+    if (input.name !== undefined) {
+      if (input.name !== null && typeof input.name !== 'string') {
+        throw new BadRequestException('name must be a string or null')
       }
       await this.transactionsRepository.update(
         { id },
-        { description: input.description.trim() }
+        { name: input.name?.trim() || null }
       )
     }
 

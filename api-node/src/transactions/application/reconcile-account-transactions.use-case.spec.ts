@@ -208,24 +208,28 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
     ).resolves.toBeDefined()
   })
 
-  it('updates booking metadata without losing a user-renamed description', async () => {
+  it('updates bank data without touching the user name', async () => {
     const first = await sync([iceCream()], T0)
     const id = first.inserted[0].transaction.id!
-    await ctx.transactions.update(
-      { id },
-      { description: 'Ice cream with friends' }
-    )
+    await ctx.transactions.update({ id }, { name: 'Ice cream with friends' })
     await sync(
       [iceCream({ entryReference: 'R1', bookingDate: '2026-12-10' })],
       at(1)
     )
     await sync(
-      [iceCream({ entryReference: 'R1', bookingDate: '2026-12-11' })],
+      [
+        iceCream({
+          entryReference: 'R1',
+          bookingDate: '2026-12-11',
+          description: 'PAGO MOVIL EN MC DONALDS COSLADA',
+        }),
+      ],
       at(2)
     )
     const row = await ctx.transactions.findOneBy({ id })
     expect(row).toMatchObject({
-      description: 'Ice cream with friends',
+      name: 'Ice cream with friends',
+      description: 'PAGO MOVIL EN MC DONALDS COSLADA',
       bookingDate: '2026-12-11',
       entryReference: 'R1',
     })

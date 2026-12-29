@@ -12,6 +12,7 @@ import { TypeORMCategoriesRepository } from 'src/categories/infrastructure/typeo
 import { TransactionGroupsService } from 'src/transactions/application/transaction-groups.service'
 import { TypeOrmUnitOfWork } from 'src/db/infrastructure/typeorm-unit-of-work'
 import SyncAccountsUseCase, { syncWindowStart } from './sync-accounts.use-case'
+import { SuggestTransactionsUseCase } from 'src/catch-up/application/suggest-transactions.use-case'
 
 class FakeBank implements Partial<IBankingProvider> {
   calls: Array<{
@@ -49,6 +50,7 @@ const tx = (overrides: Partial<TransactionData> = {}): TransactionData => ({
 describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
   let ctx: TestContext
   let bank: FakeBank
+  let suggest: { execute: jest.Mock }
   let useCase: SyncAccountsUseCase
 
   beforeAll(async () => {
@@ -62,6 +64,7 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
   beforeEach(async () => {
     await ctx.clean()
     bank = new FakeBank()
+    suggest = { execute: jest.fn().mockResolvedValue(0) }
     const categories = new TypeORMCategoriesRepository(ctx.dataSource)
     useCase = new SyncAccountsUseCase(
       new ReconcileAccountTransactionsUseCase(ctx.transactions, ctx.groups),
@@ -78,7 +81,8 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
       ),
       new TypeOrmTransactionManager(ctx.dataSource),
       bank as unknown as IBankingProvider,
-      ctx.accounts
+      ctx.accounts,
+      suggest as unknown as SuggestTransactionsUseCase
     )
   })
 
@@ -99,11 +103,16 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
       Number((await ctx.accounts.findOneBy({ id: account.id }))!.balance)
     ).toBe(123.45)
 
+    // Suggestions are asked for the rows this sync inserted, after commit.
+    const [inserted] = await ctx.transactions.find()
+    expect(suggest.execute).toHaveBeenCalledWith([inserted.id])
+
     await useCase.execute()
     expect(bank.calls[1].options?.from?.toISOString().slice(0, 10)).toBe(
       expectedFrom
     )
     expect(await ctx.transactions.count()).toBe(1)
+    expect(suggest.execute).toHaveBeenCalledTimes(1) // nothing new: not asked
   })
 
   it('dry run reports the plan but writes nothing', async () => {
@@ -115,6 +124,7 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
     expect(result.accounts[0].plan?.inserts).toHaveLength(2)
 
     expect(await ctx.transactions.count()).toBe(0)
+    expect(suggest.execute).not.toHaveBeenCalled()
     expect(
       Number((await ctx.accounts.findOneBy({ id: account.id }))!.balance)
     ).toBe(1000) // seeded value: balances are not synced on dry runs

@@ -9,11 +9,7 @@ import {
   type TransactionGroupsRepository,
 } from '../domain/transaction-groups.repository.interface'
 import { Transaction } from '../domain/transaction.entity'
-import {
-  BankFields,
-  parseFingerprint,
-} from '../domain/reconciliation/bank-fields'
-import { normalizeDescription } from '../domain/reconciliation/normalize'
+import { BankFields } from '../domain/reconciliation/bank-fields'
 import { addDays, toIsoDate } from '../domain/reconciliation/dates'
 import {
   DEFAULT_RECONCILE_CONFIG,
@@ -71,16 +67,11 @@ export class ReconcileAccountTransactionsUseCase {
 
     const inserted = options.dryRun
       ? []
-      : await this.apply(accountId, plan, options.now, stored)
+      : await this.apply(accountId, plan, options.now)
     return { plan, inserted }
   }
 
-  private async apply(
-    accountId: string,
-    plan: ReconcilePlan,
-    now: Date,
-    stored: Transaction[]
-  ) {
+  private async apply(accountId: string, plan: ReconcilePlan, now: Date) {
     for (const id of plan.deletes) {
       await this.transactionsRepository.delete({ id })
     }
@@ -98,22 +89,11 @@ export class ReconcileAccountTransactionsUseCase {
     for (const id of plan.restores) {
       await this.transactionsRepository.update({ id }, { missingSince: null })
     }
+    // Bank columns only: the user's `name` is never touched by sync.
     for (const { id, fields } of plan.updates) {
-      const previous = stored.find((row) => row.id === id)!
-      const snapshot = previous.fingerprint
-        ? parseFingerprint(previous.fingerprint)
-        : null
-      const renamed =
-        snapshot &&
-        normalizeDescription(previous.description) !==
-          snapshot.normalizedDescription
       await this.transactionsRepository.update(
         { id },
-        {
-          ...bankColumns(fields),
-          ...(renamed ? { description: previous.description } : {}),
-          missingSince: null,
-        }
+        { ...bankColumns(fields), missingSince: null }
       )
     }
 

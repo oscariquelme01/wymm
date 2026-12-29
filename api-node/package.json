@@ -12,6 +12,7 @@
     "test": "jest",
     "start:dev": "env-cmd -f ../env/.env.local nest start --watch",
     "start:prod": "node dist/src/main",
+    "suggest": "env-cmd -f ../env/.env.local ts-node -r tsconfig-paths/register scripts/suggest.ts",
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js -d typeorm.datasource.ts",
     "migrations:generate:dev": "env-cmd -f ../env/.env.local npm run typeorm -- migration:generate",
     "migrations:run:dev": "env-cmd -f ../env/.env.local npm run typeorm -- migration:run",

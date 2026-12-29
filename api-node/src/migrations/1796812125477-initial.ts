@@ -13,7 +13,7 @@ export class Initial1796812125477 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`)
     await queryRunner.query(
-      `CREATE TABLE "transactions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "amount" numeric NOT NULL, "currency" character varying NOT NULL, "date" TIMESTAMP NOT NULL, "description" character varying NOT NULL, "entryReference" character varying, "bankStatus" character varying, "fingerprint" character varying, "valueDate" date, "bookingDate" date, "transactionDate" date, "missingSince" TIMESTAMP, "creditorName" character varying, "debtorName" character varying, "groupId" uuid, "accountId" uuid, CONSTRAINT "PK_a219afd8dd77ed80f5a862f1db9" PRIMARY KEY ("id"))`
+      `CREATE TABLE "transactions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "amount" numeric NOT NULL, "currency" character varying NOT NULL, "date" TIMESTAMP NOT NULL, "description" character varying NOT NULL, "name" character varying, "entryReference" character varying, "bankStatus" character varying, "fingerprint" character varying, "valueDate" date, "bookingDate" date, "transactionDate" date, "missingSince" TIMESTAMP, "creditorName" character varying, "debtorName" character varying, "groupId" uuid, "accountId" uuid, CONSTRAINT "PK_a219afd8dd77ed80f5a862f1db9" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
       `CREATE INDEX "IDX_transactions_groupId" ON "transactions" ("groupId") `
@@ -38,6 +38,12 @@ export class Initial1796812125477 implements MigrationInterface {
     )
     await queryRunner.query(
       `CREATE TABLE "categories" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying NOT NULL, "parentId" uuid, "kind" "public"."categories_kind_enum", "systemKey" character varying, CONSTRAINT "UQ_888d1c1976bdcff321139dfc24c" UNIQUE ("systemKey"), CONSTRAINT "CHK_categories_root_shape" CHECK (("systemKey" IS NULL AND "kind" IS NULL AND "parentId" IS NOT NULL) OR ("systemKey" IS NOT NULL AND "kind" IS NOT NULL AND "parentId" IS NULL)), CONSTRAINT "PK_24dbc6126a28ff948da33e97d3b" PRIMARY KEY ("id"))`
+    )
+    await queryRunner.query(
+      `CREATE TYPE "public"."transactionSuggestions_confidence_enum" AS ENUM('low', 'medium', 'high')`
+    )
+    await queryRunner.query(
+      `CREATE TABLE "transactionSuggestions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "transactionId" uuid NOT NULL, "name" character varying, "categoryId" uuid, "confidence" "public"."transactionSuggestions_confidence_enum" NOT NULL, "reasoning" character varying NOT NULL, CONSTRAINT "UQ_b8bad44cda84504d504ef4b7d14" UNIQUE ("transactionId"), CONSTRAINT "PK_d291ddbc2d58adc375ea536ffe8" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
       `CREATE TYPE "public"."accounts_role_enum" AS ENUM('treasury', 'needs', 'wants')`
@@ -70,6 +76,12 @@ export class Initial1796812125477 implements MigrationInterface {
       `ALTER TABLE "categories" ADD CONSTRAINT "FK_9a6f051e66982b5f0318981bcaa" FOREIGN KEY ("parentId") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`
     )
     await queryRunner.query(
+      `ALTER TABLE "transactionSuggestions" ADD CONSTRAINT "FK_b8bad44cda84504d504ef4b7d14" FOREIGN KEY ("transactionId") REFERENCES "transactions"("id") ON DELETE CASCADE ON UPDATE NO ACTION`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactionSuggestions" ADD CONSTRAINT "FK_80ebe809225eceebd1211d86976" FOREIGN KEY ("categoryId") REFERENCES "categories"("id") ON DELETE SET NULL ON UPDATE NO ACTION`
+    )
+    await queryRunner.query(
       `ALTER TABLE "accounts" ADD CONSTRAINT "FK_c9e9e141dd219e2c9da52e2b87c" FOREIGN KEY ("sessionId") REFERENCES "sessions"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`
     )
 
@@ -82,6 +94,12 @@ export class Initial1796812125477 implements MigrationInterface {
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `ALTER TABLE "accounts" DROP CONSTRAINT "FK_c9e9e141dd219e2c9da52e2b87c"`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactionSuggestions" DROP CONSTRAINT "FK_80ebe809225eceebd1211d86976"`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "transactionSuggestions" DROP CONSTRAINT "FK_b8bad44cda84504d504ef4b7d14"`
     )
     await queryRunner.query(
       `ALTER TABLE "categories" DROP CONSTRAINT "FK_9a6f051e66982b5f0318981bcaa"`
@@ -107,6 +125,10 @@ export class Initial1796812125477 implements MigrationInterface {
     await queryRunner.query(`DROP INDEX "public"."UQ_accounts_treasury"`)
     await queryRunner.query(`DROP TABLE "accounts"`)
     await queryRunner.query(`DROP TYPE "public"."accounts_role_enum"`)
+    await queryRunner.query(`DROP TABLE "transactionSuggestions"`)
+    await queryRunner.query(
+      `DROP TYPE "public"."transactionSuggestions_confidence_enum"`
+    )
     await queryRunner.query(`DROP TABLE "categories"`)
     await queryRunner.query(`DROP TYPE "public"."categories_kind_enum"`)
     await queryRunner.query(`DROP TABLE "sessions"`)

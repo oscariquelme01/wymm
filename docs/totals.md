@@ -16,5 +16,5 @@
 - **API:**
   - `GET /analytics/summary?startDate&endDate&categoryId` returns income, spending, net, excluded, unreviewed and per-category totals. A category's totals include its subcategories.
   - `GET /analytics/timeseries?...&interval=day|week|month|year` returns one point per bucket with data, oldest first. Buckets start on the day, the Monday, the 1st of the month or January 1st.
-  - `GET /catch-up/count` returns `{ count }`.
+  - `GET /catch-up/count` returns `{ count }`; `GET /catch-up` lists the same items, oldest first. `POST /catch-up/:id/resolve` (a category, or "pays back" an expense) and `POST /catch-up/:id/undo` return `{ left }`.
 - **Code:** the rules are in `api-node/src/analytics/domain/units.ts`, and the spec's examples are tested in `units.spec.ts`.

@@ -12,7 +12,8 @@ const TransactionsSchema = new EntitySchema<Transaction>({
       type: 'decimal',
       transformer: {
         to: (value: number) => value,
-        from: (value: string | null) => (value === null ? 0 : parseFloat(value)),
+        from: (value: string | null) =>
+          value === null ? 0 : parseFloat(value),
       },
     },
     currency: {
@@ -23,6 +24,10 @@ const TransactionsSchema = new EntitySchema<Transaction>({
     },
     description: {
       type: String,
+    },
+    name: {
+      type: String,
+      nullable: true,
     },
     entryReference: {
       type: String,

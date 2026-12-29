@@ -35,7 +35,14 @@ describe('UpdateTransactionUseCase (Postgres)', () => {
   })
 
   it('bank data is read-only', async () => {
-    for (const field of ['amount', 'date', 'currency', 'accountId', 'type']) {
+    for (const field of [
+      'amount',
+      'date',
+      'currency',
+      'accountId',
+      'type',
+      'description',
+    ]) {
       await expect(
         useCase.execute(transactionId, { [field]: 1 } as never)
       ).rejects.toThrow(BadRequestException)
@@ -48,10 +55,11 @@ describe('UpdateTransactionUseCase (Postgres)', () => {
     const pizza = await ctx.seedCategory({ name: 'Pizza' })
 
     const updated = await useCase.execute(transactionId, {
-      description: '  Pizza with friends ',
+      name: '  Pizza with friends ',
       categoryId: pizza.id,
     })
-    expect(updated.description).toBe('Pizza with friends')
+    expect(updated.name).toBe('Pizza with friends')
+    expect(updated.description).toBe('PAGO MOVIL EN PIZZA REAL') // the bank's text stays
     expect(updated.transactionCategorization.category.name).toBe('Pizza')
 
     const food = await ctx.rootId('food_dining')
@@ -65,18 +73,29 @@ describe('UpdateTransactionUseCase (Postgres)', () => {
     ).toBe(0)
   })
 
-  it('rejects unknown categories and empty descriptions', async () => {
+  it('clears the name with null or an empty string', async () => {
+    await useCase.execute(transactionId, { name: 'Pizza' })
+    expect((await useCase.execute(transactionId, { name: ' ' })).name).toBe(
+      null
+    )
+    await useCase.execute(transactionId, { name: 'Pizza' })
+    expect((await useCase.execute(transactionId, { name: null })).name).toBe(
+      null
+    )
+  })
+
+  it('rejects unknown categories and bad names', async () => {
     await expect(
       useCase.execute(transactionId, {
         categoryId: '00000000-0000-0000-0000-000000000000',
       })
     ).rejects.toThrow(EntityNotFoundException)
-    await expect(
-      useCase.execute(transactionId, { description: ' ' })
-    ).rejects.toThrow(BadRequestException)
+    await expect(useCase.execute(transactionId, { name: 3 })).rejects.toThrow(
+      BadRequestException
+    )
     await expect(
       useCase.execute('00000000-0000-0000-0000-000000000000', {
-        description: 'x',
+        name: 'x',
       })
     ).rejects.toThrow(EntityNotFoundException)
   })

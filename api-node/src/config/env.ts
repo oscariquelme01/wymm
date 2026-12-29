@@ -29,7 +29,7 @@ export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: Number(requireEnv('PORT')), // TODO: should be API_PORT
   frontend: {
-    url: requireEnv('FRONTEND_URL')
+    url: requireEnv('FRONTEND_URL'),
   },
   db: {
     host: requireEnv('DB_HOST'),
@@ -45,5 +45,10 @@ export const env = {
     audience: process.env.ENABLE_BANKING_AUDIENCE ?? 'api.enablebanking.com',
     redirectURL: requireEnv('ENABLE_BANKING_REDIRECT_URL'),
     privateKeyPem: readEnableBankingPrivateKey(),
+  },
+  /** Optional: without a key, transaction suggestions are skipped. */
+  anthropic: {
+    apiKey: process.env.ANTHROPIC_API_KEY || null,
+    model: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
   },
 }

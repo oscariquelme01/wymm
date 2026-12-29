@@ -12,7 +12,10 @@ export interface Transaction extends BaseModel {
   currency: string
   /** When it happened: value date, else transaction date, else booking date. Used for analytics. */
   date: Date
+  /** The bank's text. Read-only: sync owns it. */
   description: string
+  /** The user's display name; null shows the description. Sync never touches it. */
+  name: string | null
   creditorName?: string
   debtorName?: string
   account: Account

@@ -1,9 +1,9 @@
 import { TestContext } from 'src/test/test-context'
 import { CatchUpService } from './catch-up.service'
-import { TypeOrmCatchUpReadModel } from '../infrastructure/typeorm-catch-up-read-model'
 import { AnalyticsService } from 'src/analytics/application/analytics.service'
 import { TypeOrmAnalyticsReadModel } from 'src/analytics/infrastructure/typeorm-analytics-read-model'
 import { TypeORMCategoriesRepository } from 'src/categories/infrastructure/typeorm-categories.repository'
+import { catchUpServiceFor } from 'src/test/catch-up-service'
 
 describe('CatchUpService (Postgres)', () => {
   let ctx: TestContext
@@ -11,7 +11,7 @@ describe('CatchUpService (Postgres)', () => {
 
   beforeAll(async () => {
     ctx = await TestContext.create()
-    service = new CatchUpService(new TypeOrmCatchUpReadModel(ctx.dataSource))
+    service = catchUpServiceFor(ctx)
   }, 120_000)
 
   afterAll(async () => {
@@ -35,8 +35,8 @@ describe('CatchUpService (Postgres)', () => {
 
     expect(await service.count()).toEqual({ count: 0 })
 
-    await seed() // 1: uncategorized
-    await seed(savings.id, { date: new Date('2019-01-01') }) // 2: any account, any date
+    const first = await seed() // 1: uncategorized
+    const old = await seed(savings.id, { date: new Date('2019-01-01') }) // 2: any account, any date
     const categorized = await seed()
     await categorize(categorized.id!, food)
 
@@ -67,6 +67,12 @@ describe('CatchUpService (Postgres)', () => {
     await ctx.transactions.setGroup([gone.id!], ghost.id!)
 
     expect(await service.count()).toEqual({ count: 3 })
+
+    // The queue lists exactly the counted items.
+    const { items } = await service.list()
+    expect(items.map((item) => item.id).sort()).toEqual(
+      [first.id, old.id, open.id].sort()
+    )
 
     // Same as analytics' unreviewed count (everything here is EUR and
     // categorized with known categories).

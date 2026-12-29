@@ -235,14 +235,14 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
       entryReference: 'OUT-1',
       amount: 500,
       direction: 'DBIT',
-      description: 'TRANSFERENCIA A OSCAR RIQUELME JATO',
+      description: 'TRANSFERENCIA A JANE DOE',
     })
     const transferIn = tx({
       entryReference: 'IN-1',
       amount: 500,
       direction: 'CRDT',
       valueDate: '2026-12-08',
-      description: 'TRANSFERENCIA DE OSCAR RIQUELME JATO',
+      description: 'TRANSFERENCIA DE JANE DOE',
     })
     const groupRows = () =>
       ctx.dataSource.query<

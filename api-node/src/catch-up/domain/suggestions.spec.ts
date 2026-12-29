@@ -28,7 +28,7 @@ describe('maskSensitive', () => {
   })
 
   it('masks card numbers and other long digit runs, keeps short numbers', () => {
-    expect(maskSensitive('PAGO MOVIL EN MC DONALDS COSL, TARJ. :*177908')).toBe(
+    expect(maskSensitive('PAGO MOVIL EN MC DONALDS COSL, TARJ. :*123456')).toBe(
       'PAGO MOVIL EN MC DONALDS COSL, TARJ. :*…'
     )
     expect(maskSensitive('COMPRA 4111 1111 1111 1111 EN BAR 2 TAPAS')).toBe(

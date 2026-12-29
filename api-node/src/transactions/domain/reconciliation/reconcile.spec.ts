@@ -17,9 +17,9 @@ const T0 = new Date('2026-12-10T12:00:00Z')
 const at = (days: number) => new Date(T0.getTime() + days * DAY)
 const WINDOW = '2026-11-26' // 14 days before T0
 
-const MCD = 'PAGO MOVIL EN MC DONALDS COSL, COSLADA ES, TARJ. :*177908'
-const COFFEE = 'PAGO MOVIL EN SESIMBRA & COFF, COSLADA ES, TARJ. :*177908'
-const DINNER = 'PAGO MOVIL EN NAP - NEAPOLITA, MADRID ES, TARJ. :*177908'
+const MCD = 'PAGO MOVIL EN MC DONALDS COSL, COSLADA ES, TARJ. :*123456'
+const COFFEE = 'PAGO MOVIL EN SESIMBRA & COFF, COSLADA ES, TARJ. :*123456'
+const DINNER = 'PAGO MOVIL EN NAP - NEAPOLITA, MADRID ES, TARJ. :*123456'
 
 function bank(overrides: Partial<TransactionData> = {}): TransactionData {
   return {

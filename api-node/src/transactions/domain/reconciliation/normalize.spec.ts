@@ -4,13 +4,13 @@ describe('normalizeDescription', () => {
   it('drops card masks, card numbers and amounts, keeps merchant and place', () => {
     expect(
       normalizeDescription(
-        'PAGO MOVIL EN MC DONALDS COSL, COSLADA ES, TARJ. :*177908'
+        'PAGO MOVIL EN MC DONALDS COSL, COSLADA ES, TARJ. :*123456'
       )
     ).toBe('PAGO MOVIL EN MC DONALDS COSL COSLADA ES')
 
     expect(
       normalizeDescription(
-        'COMPRA PADDLE.NET* FASTMAIL, Lisboa, TARJETA 5489010528177908 , COMISION 0,00'
+        'COMPRA PADDLE.NET* FASTMAIL, Lisboa, TARJETA 4000000000000002 , COMISION 0,00'
       )
     ).toBe('COMPRA PADDLENET FASTMAIL LISBOA')
   })
@@ -37,9 +37,9 @@ describe('descriptionSimilarity', () => {
   it('is 1 for descriptions that only differ in noise', () => {
     expect(
       descriptionSimilarity(
-        normalizeDescription('MC DONALDS COSL, COSLADA ES, TARJ. :*177908'),
+        normalizeDescription('MC DONALDS COSL, COSLADA ES, TARJ. :*123456'),
         normalizeDescription(
-          'MC DONALDS COSL COSLADA ES TARJETA 5489010528177908'
+          'MC DONALDS COSL COSLADA ES TARJETA 4000000000000002'
         )
       )
     ).toBe(1)

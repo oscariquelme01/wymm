@@ -71,7 +71,7 @@ describe('SuggestTransactionsUseCase (Postgres, fake LLM)', () => {
   it('fills unreviewed ungrouped transactions without a suggestion, masked', async () => {
     const card = await ctx.seedTransaction(accountId, {
       amount: -12,
-      description: 'PAGO EN BAR PEPE TARJ. :*177908',
+      description: 'PAGO EN BAR PEPE TARJ. :*123456',
       creditorName: 'BAR PEPE',
     })
     const reviewed = await ctx.seedTransaction(accountId)

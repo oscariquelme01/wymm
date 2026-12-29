@@ -29,7 +29,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
     direction: 'DBIT',
     bookingDate: '2026-12-09',
     valueDate: '2026-12-07',
-    description: 'PAGO MOVIL EN MC DONALDS COSL, COSLADA ES, TARJ. :*177908',
+    description: 'PAGO MOVIL EN MC DONALDS COSL, COSLADA ES, TARJ. :*123456',
     ...overrides,
   })
 

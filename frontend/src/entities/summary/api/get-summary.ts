@@ -1,5 +1,5 @@
 import { fetchValidatedJson, toQuery } from '@shared/api'
-import { summarySchema, type Summary } from '../model/analytics.schema'
+import { summarySchema, type Summary } from '../model/summary.schema'
 import type { AnalyticsQuery } from './analytics-query'
 import { getSummaryMock } from './get-summary.mock'
 

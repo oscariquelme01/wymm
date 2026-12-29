@@ -1,8 +1,8 @@
 import { create } from 'zustand'
+import { getSummary, type Summary } from '@entities/summary'
 import { errorMessage, idleRequest, type RequestState } from '@shared/api'
-import { getSummary } from '../api/get-summary'
 import { getTimeseries } from '../api/get-timeseries'
-import type { Summary, TimeseriesPoint } from './analytics.schema'
+import type { TimeseriesPoint } from './analytics.schema'
 import { addMonths, currentPeriod, periodKey, periodRange, switchMode, type Period, type PeriodMode } from './period'
 
 type HomeState = {

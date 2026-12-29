@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { errorMessage, idleRequest, type RequestState } from '@shared/api'
-import { listCategories } from '../api/list-categories'
+import { listCategories } from '../api/categories'
 import type { Category } from './category.schema'
 
 type CategoriesState = {

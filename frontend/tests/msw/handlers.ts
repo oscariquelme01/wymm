@@ -20,6 +20,19 @@ export const handlers = [
   http.post(api('/auth/connect-account'), () => HttpResponse.json({ url: 'https://bank.example/consent?ref=abc' })),
   http.get(api('/catch-up/count'), () => HttpResponse.json({ count: 10 })),
   http.get(api('/categories'), () => HttpResponse.json(fixtures.categories)),
+  http.post(api('/categories'), async ({ request }) => {
+    const { name, parentId } = await request.json() as { name: string; parentId: string }
+    const parent = fixtures.categories.find((category) => category.id === parentId)
+    return parent
+      ? HttpResponse.json({ id: 'c-new', name, parentId, kind: parent.kind, isSystem: false, systemKey: null })
+      : HttpResponse.json({ message: 'Parent category not found' }, { status: 404 })
+  }),
+  http.patch(api('/categories/:id'), async ({ params, request }) => {
+    const category = fixtures.categories.find((entry) => entry.id === params.id)
+    const { name } = await request.json() as { name: string }
+    return category ? HttpResponse.json({ ...category, name }) : HttpResponse.json({ message: 'Category not found' }, { status: 404 })
+  }),
+  http.delete(api('/categories/:id'), () => new HttpResponse(null, { status: 204 })),
   http.get(api('/analytics/summary'), () => HttpResponse.json(fixtures.summary)),
   http.get(api('/analytics/timeseries'), ({ request }) => {
     const interval = new URL(request.url).searchParams.get('interval')

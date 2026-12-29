@@ -1,7 +1,7 @@
 import { mockDelay } from '@shared/api'
 import { timeseriesSchema, type TimeseriesPoint } from '../model/analytics.schema'
-import type { AnalyticsQuery, TimeseriesInterval } from './analytics-query'
-import { ledgerMock, ledgerMonthsBetween } from './analytics-ledger.mock'
+import { ledgerMock, ledgerMonthsBetween, type AnalyticsQuery } from '@entities/summary'
+import type { TimeseriesInterval } from '../model/timeseries-interval'
 
 const round = (value: number) => Math.round(value * 100) / 100
 

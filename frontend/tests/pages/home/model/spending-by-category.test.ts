@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { categorySchema } from '@entities/category'
-import { summarySchema } from '@pages/home/model/analytics.schema'
+import { summarySchema } from '@entities/summary'
 import { donutSegments, spendingByRoot } from '@pages/home/model/spending-by-category'
 import * as fixtures from '../../../fixtures/api'
 

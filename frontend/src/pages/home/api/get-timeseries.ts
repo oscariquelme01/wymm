@@ -1,6 +1,7 @@
 import { fetchValidatedJson, toQuery } from '@shared/api'
 import { timeseriesSchema, type TimeseriesPoint } from '../model/analytics.schema'
-import type { AnalyticsQuery, TimeseriesInterval } from './analytics-query'
+import type { AnalyticsQuery } from '@entities/summary'
+import type { TimeseriesInterval } from '../model/timeseries-interval'
 import { getTimeseriesMock } from './get-timeseries.mock'
 
 /** One point per bucket that has data, oldest first. */

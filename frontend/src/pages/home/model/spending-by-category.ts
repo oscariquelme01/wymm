@@ -1,4 +1,4 @@
-import type { Summary } from './analytics.schema'
+import type { Summary } from '@entities/summary'
 import type { Category } from '@entities/category'
 
 export type CategorySpending = {

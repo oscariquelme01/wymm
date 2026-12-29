@@ -1,3 +1,4 @@
+import { useCategoriesStore } from '@entities/category'
 import { formatMoney } from '@shared/lib/format-money'
 import { LoadError, Skeleton } from '@shared/ui'
 import { useHomeStore } from '../model/home.store'
@@ -7,14 +8,15 @@ import { donutSegments, spendingByRoot, type CategorySpending } from '../model/s
 /** Spending per root category for the period: a donut and its legend. */
 export function SpendingByCategory() {
   const summary = useHomeStore((state) => state.summary)
-  const categories = useHomeStore((state) => state.categories)
+  const categories = useCategoriesStore((state) => state.categories)
+  const loadCategories = useCategoriesStore((state) => state.loadCategories)
   const period = useHomeStore((state) => state.period)
   const load = useHomeStore((state) => state.load)
 
   const heading = <h2 className="text-[15px] leading-5 font-semibold">Spending by category</h2>
 
   if (summary.status === 'error' || categories.status === 'error') {
-    return <section className="flex flex-col gap-5">{heading}<LoadError message="Couldn't load spending by category." onRetry={() => void load()} /></section>
+    return <section className="flex flex-col gap-5">{heading}<LoadError message="Couldn't load spending by category." onRetry={() => { void load(); void loadCategories() }} /></section>
   }
   if (summary.status !== 'ready' || categories.status !== 'ready') {
     return <section className="flex flex-col gap-5">{heading}<Skeleton className="size-[190px] self-center rounded-full" /></section>

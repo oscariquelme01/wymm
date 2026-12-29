@@ -2,9 +2,7 @@ import { create } from 'zustand'
 import { errorMessage, idleRequest, type RequestState } from '@shared/api'
 import { getSummary } from '../api/get-summary'
 import { getTimeseries } from '../api/get-timeseries'
-import { listCategories } from '../api/list-categories'
 import type { Summary, TimeseriesPoint } from './analytics.schema'
-import type { Category } from './category.schema'
 import { addMonths, currentPeriod, periodKey, periodRange, switchMode, type Period, type PeriodMode } from './period'
 
 type HomeState = {
@@ -15,14 +13,13 @@ type HomeState = {
   monthly: RequestState<TimeseriesPoint[]>
   /** Yearly mode: every year up to this one. */
   yearly: RequestState<TimeseriesPoint[]>
-  categories: RequestState<Category[]>
   setMode: (mode: PeriodMode) => void
   setPeriod: (period: Period) => void
   /** Loads what the current period needs; answers for a previous period are dropped. */
   load: () => Promise<void>
 }
 
-type RequestField = 'summary' | 'monthly' | 'yearly' | 'categories'
+type RequestField = 'summary' | 'monthly' | 'yearly'
 
 export const useHomeStore = create<HomeState>((set, get) => {
   // The request each field is waiting for, so a slow answer for a previous choice can't land.
@@ -48,7 +45,6 @@ export const useHomeStore = create<HomeState>((set, get) => {
     summary: idleRequest,
     monthly: idleRequest,
     yearly: idleRequest,
-    categories: idleRequest,
 
     setMode: (mode) => set((state) => ({ period: switchMode(state.period, mode) })),
     setPeriod: (period) => set({ period }),
@@ -56,7 +52,6 @@ export const useHomeStore = create<HomeState>((set, get) => {
     load: async () => {
       const { period } = get()
       const requests = [
-        fetchInto('categories', 'all', listCategories),
         fetchInto('summary', periodKey(period), () => getSummary(periodRange(period))),
       ]
 

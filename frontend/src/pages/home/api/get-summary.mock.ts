@@ -1,8 +1,8 @@
+import { categoriesMock } from '@entities/category'
 import { mockDelay } from '@shared/api'
 import { summarySchema, type Summary } from '../model/analytics.schema'
 import type { AnalyticsQuery } from './analytics-query'
 import { ledgerMock, ledgerMonthsBetween } from './analytics-ledger.mock'
-import { categoriesMock } from './list-categories.mock'
 
 const round = (value: number) => Math.round(value * 100) / 100
 
@@ -15,7 +15,7 @@ export async function getSummaryMock(query: AnalyticsQuery): Promise<Summary> {
   const spending = round(months.reduce((sum, month) => sum + month.spending, 0))
   const includesThisMonth = months.includes(ledger[ledger.length - 1]!)
 
-  const byCategory = categoriesMock.map((category) => {
+  const byCategory = categoriesMock().map((category) => {
     const rootSpending = category.systemKey ? round(months.reduce((sum, month) => sum + (month.byRoot[category.systemKey!] ?? 0), 0)) : 0
     const rootIncome = category.systemKey === 'income' ? income : 0
     const flows = { income: rootIncome, spending: rootSpending }

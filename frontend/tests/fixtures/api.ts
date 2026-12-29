@@ -9,13 +9,21 @@ export const accounts = [
 
 const root = (systemKey: string, name: string, kind: string) => ({ id: `c-${systemKey}`, name, parentId: null, kind, isSystem: true, systemKey })
 
+const child = (id: string, name: string, parentKey: string, kind: string) =>
+  ({ id, name, parentId: `c-${parentKey}`, kind, isSystem: false, systemKey: null })
+
 export const categories = [
   root('food_dining', 'Food & Dining', 'expense'),
   root('transportation', 'Transportation', 'expense'),
   root('housing', 'Housing', 'expense'),
+  root('utilities', 'Utilities & Services', 'expense'),
+  root('government_legal', 'Government & Legal', 'expense'),
   root('income', 'Income', 'income'),
+  root('savings_investments', 'Savings & Investments', 'excluded'),
   root('transfers', 'Transfers', 'excluded'),
-  { id: 'c-groceries', name: 'Groceries', parentId: 'c-food_dining', kind: 'expense', isSystem: false, systemKey: null },
+  child('c-groceries', 'Groceries', 'food_dining', 'expense'),
+  child('c-fines', 'Fines', 'government_legal', 'expense'),
+  child('c-lending', 'Lending', 'transfers', 'excluded'),
 ]
 
 const flows = (income: number, spending: number) => ({ income, spending })

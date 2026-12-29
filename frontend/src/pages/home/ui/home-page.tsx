@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useCatchUpCountStore } from '@entities/catch-up'
+import { useCategoriesStore } from '@entities/category'
 import { useAccountsStore } from '../model/accounts.store'
 import { useHomeStore } from '../model/home.store'
 import { AccountsOverview } from './accounts-overview'
@@ -15,11 +16,13 @@ export function HomePage() {
   const load = useHomeStore((state) => state.load)
   const loadAccounts = useAccountsStore((state) => state.loadAccounts)
   const loadCatchUpCount = useCatchUpCountStore((state) => state.loadCount)
+  const loadCategories = useCategoriesStore((state) => state.loadCategories)
 
   useEffect(() => {
     void loadAccounts()
     void loadCatchUpCount()
-  }, [loadAccounts, loadCatchUpCount])
+    void loadCategories()
+  }, [loadAccounts, loadCatchUpCount, loadCategories])
 
   useEffect(() => {
     void load()

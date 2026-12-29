@@ -1,5 +1,5 @@
 import type { Summary } from './analytics.schema'
-import type { Category } from './category.schema'
+import type { Category } from '@entities/category'
 
 export type CategorySpending = {
   categoryId: string

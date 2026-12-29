@@ -3,6 +3,8 @@ import { DataSource } from 'typeorm'
 import { ActivityReadModel } from '../domain/activity-read-model.interface'
 import { ActivityRow } from '../domain/activity-item'
 import { AccountRole } from 'src/accounts/domain/account.entity'
+import { detailsFrom } from 'src/transactions/domain/tax'
+import { TaxEntryType } from 'src/transactions/domain/tax-entry.entity'
 
 type RawRow = {
   id: string
@@ -52,7 +54,7 @@ export class TypeOrmActivityReadModel implements ActivityReadModel {
          )`,
       [range.from ?? null, range.to ?? null]
     )
-    return rows.map(toRow)
+    return this.withTax(rows)
   }
 
   async findRowsOf(id: string): Promise<ActivityRow[]> {
@@ -65,11 +67,30 @@ export class TypeOrmActivityReadModel implements ActivityReadModel {
          )`,
       [id]
     )
-    return rows.map(toRow)
+    return this.withTax(rows)
+  }
+
+  /** Attaches each transaction's tax details, built back from its entries. */
+  private async withTax(rows: RawRow[]): Promise<ActivityRow[]> {
+    const entries = await this.dataSource.query<
+      Array<{ transactionId: string; type: TaxEntryType; amount: string }>
+    >(
+      `SELECT "transactionId", type, amount FROM "taxEntries"
+        WHERE "transactionId" = ANY($1::uuid[])`,
+      [rows.map((row) => row.id)]
+    )
+    return rows.map((row) => ({
+      ...toRow(row),
+      tax: detailsFrom(
+        entries
+          .filter((entry) => entry.transactionId === row.id)
+          .map((entry) => ({ ...entry, amount: parseFloat(entry.amount) }))
+      ),
+    }))
   }
 }
 
-function toRow(row: RawRow): ActivityRow {
+function toRow(row: RawRow): Omit<ActivityRow, 'tax'> {
   return {
     id: row.id,
     date: row.date,

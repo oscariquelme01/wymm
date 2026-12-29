@@ -13,6 +13,12 @@ import {
 } from 'src/categories/domain/categories.repository.interface'
 import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions'
 import { Transaction } from '../domain/transaction.entity'
+import { TaxDetailsService } from './tax-details.service'
+import { parseTaxDetailsInput, TaxDetailsInput } from '../domain/tax'
+import {
+  UNIT_OF_WORK,
+  type UnitOfWork,
+} from 'src/db/domain/unit-of-work.interface'
 
 /** What a user may change. Amount, dates, account etc. always come from the bank. */
 export type UpdateTransactionInput = {
@@ -20,9 +26,19 @@ export type UpdateTransactionInput = {
   name?: unknown
   /** A category id, or null to make the transaction uncategorized again. */
   categoryId?: unknown
+  /** Tax details: each present part replaces that part, null clears it. */
+  invoice?: unknown
+  taxPayment?: unknown
+  business?: unknown
 }
 
-const EDITABLE_FIELDS = ['name', 'categoryId']
+const EDITABLE_FIELDS = [
+  'name',
+  'categoryId',
+  'invoice',
+  'taxPayment',
+  'business',
+]
 
 @Injectable()
 export class UpdateTransactionUseCase {
@@ -34,7 +50,10 @@ export class UpdateTransactionUseCase {
     @Inject(TRANSACTIONS_CATEGORIZATION_REPOSITORY)
     private readonly categorizationRepository: TransactionsCategorizationRepository,
     @Inject(CATEGORIES_REPOSITORY)
-    private readonly categoriesRepository: CategoriesRepository
+    private readonly categoriesRepository: CategoriesRepository,
+    private readonly taxDetails: TaxDetailsService,
+    @Inject(UNIT_OF_WORK)
+    private readonly unitOfWork: UnitOfWork
   ) {}
 
   async execute(
@@ -46,10 +65,31 @@ export class UpdateTransactionUseCase {
     )
     if (readOnly.length) {
       throw new BadRequestException(
-        `Only ${EDITABLE_FIELDS.join(' and ')} can be changed. Read-only (from the bank): ${readOnly.join(', ')}`
+        `Only ${EDITABLE_FIELDS.join(', ')} can be changed. Read-only (from the bank): ${readOnly.join(', ')}`
       )
     }
+    const tax = parseTaxDetailsInput(input as Record<string, unknown>)
+    if ('error' in tax) throw new BadRequestException(tax.error)
 
+    // All or nothing: a tax part that doesn't fit undoes the rename too.
+    await this.unitOfWork.run(() => this.update(id, input, tax.details))
+
+    this.logger.debug(`Updated transaction ${id}: ${JSON.stringify(input)}`)
+    return (await this.transactionsRepository.findOne({
+      where: { id },
+      relations: [
+        'account',
+        'transactionCategorization',
+        'transactionCategorization.category',
+      ],
+    }))!
+  }
+
+  private async update(
+    id: string,
+    input: UpdateTransactionInput,
+    tax: TaxDetailsInput
+  ) {
     const transaction = await this.transactionsRepository.findOneBy({ id })
     if (!transaction) throw new EntityNotFoundException('Transaction', id)
 
@@ -74,15 +114,7 @@ export class UpdateTransactionUseCase {
       await this.categorize(id, input.categoryId)
     }
 
-    this.logger.debug(`Updated transaction ${id}: ${JSON.stringify(input)}`)
-    return (await this.transactionsRepository.findOne({
-      where: { id },
-      relations: [
-        'account',
-        'transactionCategorization',
-        'transactionCategorization.category',
-      ],
-    }))!
+    await this.taxDetails.apply(id, tax)
   }
 
   private async categorize(transactionId: string, categoryId: string) {

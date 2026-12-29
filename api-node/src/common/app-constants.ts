@@ -8,6 +8,7 @@ export const APP_MODULES = {
   TRANSACTIONS_CATEGORIZATION: 'transactionsCategorization',
   TRANSACTION_GROUPS: 'transactionGroups',
   TRANSACTION_SUGGESTIONS: 'transactionSuggestions',
+  TAX_ENTRIES: 'taxEntries',
   TOKENS: 'tokens',
   ACCOUNTS: 'accounts',
 }

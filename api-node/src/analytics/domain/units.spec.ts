@@ -30,6 +30,7 @@ describe('analytics units', () => {
     date: '2026-11-07',
     categoryId: null,
     missing: false,
+    tax: null,
     group: null,
     ...overrides,
   })
@@ -248,6 +249,120 @@ describe('analytics units', () => {
         net: 100,
         unreviewedCount: 1,
       },
+    ])
+  })
+})
+
+describe('tax entries change what a transaction counts as', () => {
+  const tree = new CategoryTree([
+    { id: 'income', parentId: null, kind: 'income' },
+    { id: 'work', parentId: 'income', kind: null },
+    { id: 'taxes', parentId: null, kind: 'expense' },
+    { id: 'autonomo', parentId: 'taxes', kind: null },
+    { id: 'shopping', parentId: null, kind: 'expense' },
+    { id: 'transfers', parentId: null, kind: 'excluded' },
+  ])
+  const ids = ['income', 'work', 'taxes', 'autonomo', 'shopping', 'transfers']
+  const noTax = {
+    vatCollected: 0,
+    irpfWithheld: 0,
+    irpfSetAside: 0,
+    vatDeductible: 0,
+    irpfDeduction: 0,
+    taxPaid: false,
+  }
+  let seq = 0
+  const row = (overrides: Partial<AnalyticsRow>): AnalyticsRow => ({
+    id: `r${++seq}`,
+    amount: -10,
+    currency: 'EUR',
+    date: '2026-11-07',
+    categoryId: null,
+    missing: false,
+    tax: null,
+    group: null,
+    ...overrides,
+  })
+  const run = (rows: AnalyticsRow[]) =>
+    summarize(buildUnits(rows, 'taxes'), tree, ids)
+  const own = (summary: ReturnType<typeof run>, id: string) =>
+    summary.byCategory.find((c) => c.categoryId === id)!.own
+
+  it('an invoice counts what was earned, and its IRPF as Taxes', () => {
+    const summary = run([
+      row({
+        amount: 3180,
+        categoryId: 'work',
+        tax: {
+          ...noTax,
+          vatCollected: 630,
+          irpfWithheld: 450,
+          irpfSetAside: 450,
+        },
+      }),
+    ])
+    expect(summary).toMatchObject({ income: 3000, spending: 900, net: 2100 })
+    expect(own(summary, 'taxes').spending).toBe(900)
+  })
+
+  it('a tax payment out of a reserve counts nothing', () => {
+    const summary = run([
+      row({
+        amount: -1200,
+        categoryId: 'taxes',
+        tax: { ...noTax, taxPaid: true },
+      }),
+    ])
+    expect(summary).toMatchObject({ income: 0, spending: 0 })
+  })
+
+  it('a business expense counts without its VAT; its IRPF relief reduces Taxes', () => {
+    const summary = run([
+      row({
+        amount: -42,
+        categoryId: 'shopping',
+        tax: { ...noTax, vatDeductible: 7.29, irpfDeduction: 10.41 },
+      }),
+    ])
+    expect(own(summary, 'shopping').spending).toBe(34.71)
+    expect(own(summary, 'taxes').spending).toBe(-10.41)
+    expect(summary.spending).toBe(24.3)
+  })
+
+  it('Autónomo (no entries) is plain Taxes spending', () => {
+    const summary = run([row({ amount: -300, categoryId: 'autonomo' })])
+    expect(own(summary, 'autonomo').spending).toBe(300)
+    expect(summary.spending).toBe(300)
+  })
+
+  it('a group applies the rule per member, then sums; its Taxes go on the group date', () => {
+    const g = { id: 'g', categoryId: 'work', anchorTransactionId: null }
+    const units = buildUnits(
+      [
+        row({
+          amount: 3180,
+          date: '2026-11-07',
+          group: g,
+          tax: {
+            ...noTax,
+            vatCollected: 630,
+            irpfWithheld: 450,
+            irpfSetAside: 450,
+          },
+        }),
+        row({ amount: -180, date: '2026-11-08', group: g }), // a refund to the client
+      ],
+      'taxes'
+    )
+    expect(units).toEqual([
+      expect.objectContaining({ id: 'g', kind: 'group', total: 2820 }),
+      expect.objectContaining({
+        id: 'g:taxes',
+        kind: 'taxes',
+        categoryId: 'taxes',
+        date: '2026-11-07',
+        total: -900,
+      }),
     ])
   })
 })

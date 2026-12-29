@@ -12,9 +12,17 @@
 - **Unreviewed:** uncategorized rows, uncategorized groups and non-EUR amounts never count as income or spending. They're reported separately as `unreviewed`.
 - **Hidden rows:** rows the bank stopped returning (`missingSince`) don't count at all.
 - **Transfers between your own accounts** are grouped into Transfers automatically. That only happens when the pair is unambiguous: opposite signs, same amount and currency, at most 3 days apart, neither leg already grouped.
+- **Taxes (VAT and IRPF):** rates are fixed for now: VAT 21%, IRPF withheld by the client 15%, IRPF to plan for 30%. A transaction's tax details are stored as tax entries. Those entries change what the transaction counts as, and nothing else does (there's no rule based on the account):
+  - **Invoice** (money into the Treasury account): it counts what was earned, which is received − VAT + IRPF withheld (= the invoice base). Its IRPF withheld + set aside counts as spending in the **Taxes** root, on the same date. Example: €3,180 → €3,000 income and €900 Taxes.
+  - **Tax payment** (VAT or IRPF paid out of the Treasury reserve): counts nothing. It was already counted when it was earned.
+  - **Business expense:** "Includes VAT" means it counts without its VAT (|amount| × 21/121). "Deductible" means its IRPF relief ((|amount| − VAT) × 30%) reduces Taxes on the same date. €42 with both flags → €34.71 in its category and −€10.41 in Taxes.
+  - **Everything else is unchanged**, including Autónomo and other plain payments categorized Taxes.
+  - **Groups** apply this to each member, then add the results up. The group's Taxes count on the group's date.
+- **Treasury reserves:** VAT = all VAT entries. IRPF = all IRPF entries except IRPF withheld, because the client already paid that. Adjustments move a reserve by hand. The Treasury account's `available` = balance − both reserves.
 - **Catch-up count:** what's waiting for review. One item per uncategorized ungrouped row, plus one per uncategorized group (members' own categories don't matter). Hidden rows don't count. All accounts, all time. Unknown categories and non-EUR amounts are still `unreviewed` in totals, but aren't catch-up items.
 - **API:**
   - `GET /analytics/summary?startDate&endDate&categoryId` returns income, spending, net, excluded, unreviewed and per-category totals. A category's totals include its subcategories.
   - `GET /analytics/timeseries?...&interval=day|week|month|year` returns one point per bucket with data, oldest first. Buckets start on the day, the Monday, the 1st of the month or January 1st.
   - `GET /catch-up/count` returns `{ count }`; `GET /catch-up` lists the same items, oldest first. `POST /catch-up/:id/resolve` (a category, or "pays back" an expense) and `POST /catch-up/:id/undo` return `{ left }`.
-- **Code:** the rules are in `api-node/src/analytics/domain/units.ts`, and the spec's examples are tested in `units.spec.ts`.
+  - `GET /treasury`: the Treasury account, its reserves and `available`, the rates, and this calendar year (from tax entries, plus Autónomo from Taxes-category spending). `GET /treasury/entries?limit&before` lists the reserve movements; `POST /treasury/adjustments` adds one.
+- **Code:** the tax maths are in `api-node/src/transactions/domain/tax.ts`; the rules are in `api-node/src/analytics/domain/units.ts`, and the spec's examples are tested in `units.spec.ts`.

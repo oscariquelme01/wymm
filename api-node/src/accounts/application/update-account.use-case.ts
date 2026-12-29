@@ -11,6 +11,7 @@ import {
 import { Account, ACCOUNT_ROLES, AccountRole } from '../domain/account.entity'
 import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions'
 import { AccountView, toAccountView } from './account-view'
+import { TaxDetailsService } from 'src/transactions/application/tax-details.service'
 
 export type UpdateAccountInput = { name?: unknown; role?: unknown }
 
@@ -24,7 +25,8 @@ const EDITABLE_FIELDS = ['name', 'role']
 export class UpdateAccountUseCase {
   constructor(
     @Inject(ACCOUNTS_REPOSITORY)
-    private readonly accountsRepository: AccountsRepository
+    private readonly accountsRepository: AccountsRepository,
+    private readonly taxDetails: TaxDetailsService
   ) {}
 
   async execute(id: string, input: UpdateAccountInput): Promise<AccountView> {
@@ -51,7 +53,10 @@ export class UpdateAccountUseCase {
     if (Object.keys(changes).length) {
       await this.accountsRepository.update({ id }, changes)
     }
-    return toAccountView({ ...account, ...changes })
+    return toAccountView(
+      { ...account, ...changes },
+      await this.taxDetails.reserves()
+    )
   }
 
   private async getOrFail(id: string): Promise<Account> {

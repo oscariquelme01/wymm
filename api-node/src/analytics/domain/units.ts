@@ -15,6 +15,10 @@ import { effectiveAnchor } from 'src/transactions/domain/transaction-group.entit
  * - No category, an unknown one, or a non-EUR amount: unreviewed, never
  *   silently counted as income or spending.
  * - Rows the bank stopped returning (missing) are left out entirely.
+ * - Tax entries change what a row counts as (see `countedOf`): an invoice
+ *   counts what was earned and adds its IRPF to the Taxes category, a tax
+ *   payment counts nothing, a business expense counts without its VAT and
+ *   its IRPF relief reduces Taxes.
  */
 
 export const REPORTING_CURRENCY = 'EUR'
@@ -29,6 +33,8 @@ export type AnalyticsRow = {
   /** The row's own category (ignored while it's in a group). */
   categoryId: string | null
   missing: boolean
+  /** Totals of its tax entries, as positive amounts; null without entries. */
+  tax: RowTax | null
   group: {
     id: string
     categoryId: string | null
@@ -36,10 +42,21 @@ export type AnalyticsRow = {
   } | null
 }
 
+export type RowTax = {
+  vatCollected: number
+  irpfWithheld: number
+  irpfSetAside: number
+  vatDeductible: number
+  irpfDeduction: number
+  /** It paid Hacienda out of a reserve (vat_paid / irpf_paid). */
+  taxPaid: boolean
+}
+
 export type Unit = {
-  /** Transaction id, or group id. */
+  /** Transaction id, or group id; `<id>:taxes` for a unit's taxes. */
   id: string
-  kind: 'transaction' | 'group'
+  /** 'taxes': the IRPF a unit's invoices add to (or relief takes off) Taxes. */
+  kind: 'transaction' | 'group' | 'taxes'
   /** YYYY-MM-DD the unit counts on. */
   date: string
   categoryId: string | null
@@ -59,22 +76,68 @@ export type Classification =
 const toCents = (amount: number) => Math.round(amount * 100)
 const fromCents = (cents: number) => cents / 100
 
-export function buildUnits(rows: AnalyticsRow[]): Unit[] {
+/**
+ * What a row counts as, given its tax entries: `amount` in its category,
+ * plus `taxes` as spending in the Taxes category (negative: relief).
+ * - Tax payment (out of a reserve): nothing; it was counted when earned.
+ * - Invoice: earned (received − VAT + IRPF withheld); IRPF withheld + set
+ *   aside go to Taxes.
+ * - Business expense: its amount without the deductible VAT; its IRPF
+ *   deduction takes off Taxes.
+ * Without entries: just its amount.
+ */
+export function countedOf(row: Pick<AnalyticsRow, 'amount' | 'tax'>): {
+  amount: number
+  taxes: number
+} {
+  const tax = row.tax
+  if (!tax) return { amount: row.amount, taxes: 0 }
+  if (tax.taxPaid) return { amount: 0, taxes: 0 }
+  return {
+    amount:
+      row.amount - tax.vatCollected + tax.irpfWithheld + tax.vatDeductible,
+    taxes: tax.irpfWithheld + tax.irpfSetAside - tax.irpfDeduction,
+  }
+}
+
+/**
+ * Groups add up their members' counted amounts (and taxes). A unit with
+ * taxes gets a companion 'taxes' unit in `taxesCategoryId`, on its date.
+ */
+export function buildUnits(
+  rows: AnalyticsRow[],
+  taxesCategoryId: string | null = null
+): Unit[] {
   const units: Unit[] = []
   const groups = new Map<string, AnalyticsRow[]>()
+  const withTaxes = (unit: Unit, taxesCents: number) => {
+    units.push(unit)
+    if (taxesCents === 0 || !taxesCategoryId) return
+    units.push({
+      ...unit,
+      id: `${unit.id}:taxes`,
+      kind: 'taxes',
+      categoryId: taxesCategoryId,
+      total: fromCents(-taxesCents), // spending: money out
+    })
+  }
 
   for (const row of rows) {
     if (row.missing) continue
     if (!row.group) {
-      units.push({
-        id: row.id,
-        kind: 'transaction',
-        date: row.date,
-        categoryId: row.categoryId,
-        total: fromCents(toCents(row.amount)),
-        currencies: [row.currency],
-        transactionIds: [row.id],
-      })
+      const counted = countedOf(row)
+      withTaxes(
+        {
+          id: row.id,
+          kind: 'transaction',
+          date: row.date,
+          categoryId: row.categoryId,
+          total: fromCents(toCents(counted.amount)),
+          currencies: [row.currency],
+          transactionIds: [row.id],
+        },
+        toCents(counted.taxes)
+      )
       continue
     }
     const members = groups.get(row.group.id) ?? []
@@ -91,17 +154,21 @@ export function buildUnits(rows: AnalyticsRow[]): Unit[] {
         date: new Date(`${member.date}T00:00:00Z`),
       }))
     )!
-    units.push({
-      id: groupId,
-      kind: 'group',
-      date: anchor.date.toISOString().slice(0, 10),
-      categoryId: group.categoryId,
-      total: fromCents(
-        members.reduce((sum, member) => sum + toCents(member.amount), 0)
-      ),
-      currencies: [...new Set(members.map((member) => member.currency))],
-      transactionIds: members.map((member) => member.id),
-    })
+    const counted = members.map(countedOf)
+    withTaxes(
+      {
+        id: groupId,
+        kind: 'group',
+        date: anchor.date.toISOString().slice(0, 10),
+        categoryId: group.categoryId,
+        total: fromCents(
+          counted.reduce((sum, member) => sum + toCents(member.amount), 0)
+        ),
+        currencies: [...new Set(members.map((member) => member.currency))],
+        transactionIds: members.map((member) => member.id),
+      },
+      counted.reduce((sum, member) => sum + toCents(member.taxes), 0)
+    )
   }
   return units
 }

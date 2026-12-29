@@ -1,5 +1,6 @@
 import { AccountRole } from 'src/accounts/domain/account.entity'
 import { collapseGroups } from 'src/transactions/domain/transaction-group.entity'
+import { TaxDetails } from 'src/transactions/domain/tax'
 
 /**
  * The Activity list: every present transaction, a group as one item. Pure,
@@ -40,12 +41,15 @@ export type ActivityItem = {
   account: ActivityAccount
   /** Present members, date ascending; [] for transactions. */
   members: ActivityMember[]
+  /** A transaction's tax details; null without tax entries, and for groups. */
+  tax: TaxDetails | null
 }
 
 /** One present transaction, as the read model loads it. */
 export type ActivityRow = ActivityMember & {
   /** Its own categorization (ignored while grouped). */
   categoryId: string | null
+  tax: TaxDetails | null
   group: {
     id: string
     name: string | null
@@ -83,6 +87,7 @@ export function buildActivityItems(rows: ActivityRow[]): ActivityItem[] {
           categoryId: row.categoryId,
           account: row.account,
           members: [],
+          tax: row.tax,
         }
       }
       const { anchor } = unit
@@ -105,6 +110,7 @@ export function buildActivityItems(rows: ActivityRow[]): ActivityItem[] {
             account,
           })
         ),
+        tax: null,
       }
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))

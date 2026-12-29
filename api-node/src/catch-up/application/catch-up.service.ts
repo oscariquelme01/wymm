@@ -35,6 +35,7 @@ import {
   type UnitOfWork,
 } from 'src/db/domain/unit-of-work.interface'
 import { TransactionGroupsService } from 'src/transactions/application/transaction-groups.service'
+import { TaxDetailsService } from 'src/transactions/application/tax-details.service'
 import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions'
 
 export type CatchUpCount = { count: number }
@@ -65,6 +66,7 @@ export class CatchUpService {
     @Inject(TRANSACTION_SUGGESTIONS_REPOSITORY)
     private readonly suggestions: TransactionSuggestionsRepository,
     private readonly groupsService: TransactionGroupsService,
+    private readonly taxDetails: TaxDetailsService,
     @Inject(UNIT_OF_WORK)
     private readonly unitOfWork: UnitOfWork
   ) {}
@@ -109,7 +111,12 @@ export class CatchUpService {
         await this.applyPayback(item, input)
       }
       if (item.kind === 'transaction') {
+        await this.taxDetails.apply(item.id, input.tax)
         await this.suggestions.delete({ transactionId: item.id })
+      } else if (Object.values(input.tax).some((part) => part !== null)) {
+        throw new BadRequestException(
+          'Tax details apply to a transaction, not a group'
+        )
       }
       return { left: await this.readModel.countItems() }
     })
@@ -147,11 +154,13 @@ export class CatchUpService {
         case 'uncategorize':
           await this.categorizations.delete({ transaction: { id } })
           await this.transactions.update({ id }, { name: null })
+          await this.taxDetails.clear(id)
           break
         case 'leave-group':
           await this.transactions.setGroup([id], null)
           await this.groups.dissolveUndersized()
           await this.transactions.update({ id }, { name: null })
+          await this.taxDetails.clear(id)
           break
       }
       return { left: await this.readModel.countItems() }

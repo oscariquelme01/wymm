@@ -9,6 +9,8 @@ import { GetAccountsUseCase } from '../application/get-accounts.use-case'
 import { DeleteAccountUseCase } from '../application/delete-account.use-case'
 import { UpdateAccountUseCase } from '../application/update-account.use-case'
 import { ACCOUNTS_REPOSITORY } from '../domain/accounts.repository.interface'
+import { TaxDetailsService } from 'src/transactions/application/tax-details.service'
+import { taxDetailsServiceFor } from 'src/test/services'
 
 /** GET and PATCH /accounts over HTTP, against Postgres (sync is stubbed). */
 describe('AccountsController (Postgres)', () => {
@@ -26,6 +28,7 @@ describe('AccountsController (Postgres)', () => {
         DeleteAccountUseCase,
         { provide: SyncAccountsUseCase, useValue: {} },
         { provide: ACCOUNTS_REPOSITORY, useValue: ctx.accounts },
+        { provide: TaxDetailsService, useValue: taxDetailsServiceFor(ctx) },
       ],
     }).compile()
     app = moduleRef.createNestApplication({ logger: false })
@@ -65,6 +68,22 @@ describe('AccountsController (Postgres)', () => {
       ])
     )
     expect(body).toHaveLength(2)
+  })
+
+  it("the Treasury account's available is its balance minus the tax reserves", async () => {
+    const treasury = await ctx.seedAccount({ role: 'treasury', balance: 1000 })
+    const other = await ctx.seedAccount({ role: 'needs', balance: 50 })
+    const entries = ctx.dataSource.getRepository('taxEntries')
+    await entries.save([
+      { type: 'adjustment', tax: 'vat', amount: 100, date: '2026-11-01' },
+      { type: 'adjustment', tax: 'irpf', amount: 200.5, date: '2026-11-01' },
+    ])
+    const body = (await http().get('/accounts').expect(200)).body as Array<{
+      id: string
+      available: number | null
+    }>
+    expect(body.find((a) => a.id === treasury.id)!.available).toBe(699.5)
+    expect(body.find((a) => a.id === other.id)!.available).toBeNull()
   })
 
   it('updates the role and the name, and answers with the same shape', async () => {

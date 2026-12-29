@@ -16,6 +16,10 @@ import { TRANSACTION_GROUPS_REPOSITORY } from './domain/transaction-groups.repos
 import { TypeORMTransactionGroupsRepository } from './infrastructure/typeorm-transaction-groups.repository'
 import { TransactionGroupsService } from './application/transaction-groups.service'
 import { TransactionGroupsController } from './infrastructure/transaction-groups.controller'
+import TaxEntriesSchema from './infrastructure/typeorm-tax-entries.schema'
+import { TAX_ENTRIES_REPOSITORY } from './domain/tax-entries.repository.interface'
+import { TypeORMTaxEntriesRepository } from './infrastructure/typeorm-tax-entries.repository'
+import { TaxDetailsService } from './application/tax-details.service'
 
 @Module({
   imports: [
@@ -23,6 +27,7 @@ import { TransactionGroupsController } from './infrastructure/transaction-groups
       TransactionsSchema,
       TransactionsCategorizationSchema,
       TransactionGroupsSchema,
+      TaxEntriesSchema,
     ]),
     CategoriesModule,
     DbModule,
@@ -32,6 +37,11 @@ import { TransactionGroupsController } from './infrastructure/transaction-groups
     ReconcileAccountTransactionsUseCase,
     UpdateTransactionUseCase,
     TransactionGroupsService,
+    TaxDetailsService,
+    {
+      provide: TAX_ENTRIES_REPOSITORY,
+      useClass: TypeORMTaxEntriesRepository,
+    },
     {
       provide: TRANSACTIONS_REPOSITORY,
       useClass: TypeORMTransactionsRepository,
@@ -51,6 +61,8 @@ import { TransactionGroupsController } from './infrastructure/transaction-groups
     TRANSACTION_GROUPS_REPOSITORY,
     ReconcileAccountTransactionsUseCase,
     TransactionGroupsService,
+    TAX_ENTRIES_REPOSITORY,
+    TaxDetailsService,
   ],
 })
 export class TransactionsModule {}

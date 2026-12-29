@@ -31,6 +31,18 @@ export class Initial1796812125477 implements MigrationInterface {
       `CREATE TABLE "transactionGroups" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying, "categoryId" uuid, "anchorTransactionId" uuid, "source" "public"."transactionGroups_source_enum" NOT NULL DEFAULT 'user', CONSTRAINT "PK_31484bfdbc0cfcf4f57e85741c9" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
+      `CREATE TYPE "public"."taxEntries_type_enum" AS ENUM('vat_collected', 'irpf_withheld', 'irpf_set_aside', 'vat_paid', 'irpf_paid', 'vat_deductible', 'irpf_deduction', 'adjustment')`
+    )
+    await queryRunner.query(
+      `CREATE TYPE "public"."taxEntries_tax_enum" AS ENUM('vat', 'irpf')`
+    )
+    await queryRunner.query(
+      `CREATE TABLE "taxEntries" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "transactionId" uuid, "type" "public"."taxEntries_type_enum" NOT NULL, "tax" "public"."taxEntries_tax_enum" NOT NULL, "amount" numeric NOT NULL, "date" date NOT NULL, "note" character varying, CONSTRAINT "PK_0e131ea9e3a33245ac5d6ef6d1f" PRIMARY KEY ("id"))`
+    )
+    await queryRunner.query(
+      `CREATE INDEX "IDX_taxEntries_transactionId" ON "taxEntries" ("transactionId") `
+    )
+    await queryRunner.query(
       `CREATE TABLE "sessions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "expiresAt" TIMESTAMP NOT NULL, "sessionId" character varying NOT NULL, CONSTRAINT "PK_3238ef96f18b355b671619111bc" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
@@ -73,6 +85,9 @@ export class Initial1796812125477 implements MigrationInterface {
       `ALTER TABLE "transactionGroups" ADD CONSTRAINT "FK_9aca19fde19c5d924f0bbea4735" FOREIGN KEY ("anchorTransactionId") REFERENCES "transactions"("id") ON DELETE SET NULL ON UPDATE NO ACTION`
     )
     await queryRunner.query(
+      `ALTER TABLE "taxEntries" ADD CONSTRAINT "FK_33a2f2093d9d2e31fe9310e8b5f" FOREIGN KEY ("transactionId") REFERENCES "transactions"("id") ON DELETE CASCADE ON UPDATE NO ACTION`
+    )
+    await queryRunner.query(
       `ALTER TABLE "categories" ADD CONSTRAINT "FK_9a6f051e66982b5f0318981bcaa" FOREIGN KEY ("parentId") REFERENCES "categories"("id") ON DELETE RESTRICT ON UPDATE NO ACTION`
     )
     await queryRunner.query(
@@ -87,7 +102,7 @@ export class Initial1796812125477 implements MigrationInterface {
 
     // Static root categories (src/categories/domain/root-categories.ts).
     await queryRunner.query(
-      `INSERT INTO "categories" ("name", "kind", "systemKey") VALUES ('Housing', 'expense', 'housing'), ('Food & Dining', 'expense', 'food_dining'), ('Shopping & Retail', 'expense', 'shopping'), ('Utilities & Services', 'expense', 'utilities'), ('Entertainment & Recreation', 'expense', 'entertainment'), ('Transportation', 'expense', 'transportation'), ('Health & Fitness', 'expense', 'health_fitness'), ('Government & Legal', 'expense', 'government_legal'), ('Gifts', 'expense', 'gifts'), ('Income', 'income', 'income'), ('Savings & Investments', 'excluded', 'savings_investments'), ('Transfers', 'excluded', 'transfers')`
+      `INSERT INTO "categories" ("name", "kind", "systemKey") VALUES ('Housing', 'expense', 'housing'), ('Food & Dining', 'expense', 'food_dining'), ('Shopping & Retail', 'expense', 'shopping'), ('Utilities & Services', 'expense', 'utilities'), ('Entertainment & Recreation', 'expense', 'entertainment'), ('Transportation', 'expense', 'transportation'), ('Health & Fitness', 'expense', 'health_fitness'), ('Government & Legal', 'expense', 'government_legal'), ('Gifts', 'expense', 'gifts'), ('Taxes', 'expense', 'taxes'), ('Income', 'income', 'income'), ('Savings & Investments', 'excluded', 'savings_investments'), ('Transfers', 'excluded', 'transfers')`
     )
   }
 
@@ -103,6 +118,9 @@ export class Initial1796812125477 implements MigrationInterface {
     )
     await queryRunner.query(
       `ALTER TABLE "categories" DROP CONSTRAINT "FK_9a6f051e66982b5f0318981bcaa"`
+    )
+    await queryRunner.query(
+      `ALTER TABLE "taxEntries" DROP CONSTRAINT "FK_33a2f2093d9d2e31fe9310e8b5f"`
     )
     await queryRunner.query(
       `ALTER TABLE "transactionGroups" DROP CONSTRAINT "FK_9aca19fde19c5d924f0bbea4735"`
@@ -132,6 +150,12 @@ export class Initial1796812125477 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "categories"`)
     await queryRunner.query(`DROP TYPE "public"."categories_kind_enum"`)
     await queryRunner.query(`DROP TABLE "sessions"`)
+    await queryRunner.query(
+      `DROP INDEX "public"."IDX_taxEntries_transactionId"`
+    )
+    await queryRunner.query(`DROP TABLE "taxEntries"`)
+    await queryRunner.query(`DROP TYPE "public"."taxEntries_tax_enum"`)
+    await queryRunner.query(`DROP TYPE "public"."taxEntries_type_enum"`)
     await queryRunner.query(`DROP TABLE "transactionGroups"`)
     await queryRunner.query(
       `DROP TYPE "public"."transactionGroups_source_enum"`

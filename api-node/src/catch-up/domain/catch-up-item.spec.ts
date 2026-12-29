@@ -62,12 +62,14 @@ describe('buildCatchUpItems', () => {
 })
 
 describe('parseResolveInput', () => {
+  const noTax = { invoice: null, taxPayment: null, business: null }
+
   it('needs exactly one of categoryId or paybackOf', () => {
     expect(parseResolveInput({ name: null, categoryId: 'c' })).toEqual({
-      input: { name: null, categoryId: 'c', paybackOf: null },
+      input: { name: null, categoryId: 'c', paybackOf: null, tax: noTax },
     })
     expect(parseResolveInput({ paybackOf: 'e', categoryId: null })).toEqual({
-      input: { name: null, categoryId: null, paybackOf: 'e' },
+      input: { name: null, categoryId: null, paybackOf: 'e', tax: noTax },
     })
     expect(parseResolveInput({ name: 'x' })).toHaveProperty('error')
     expect(
@@ -77,7 +79,7 @@ describe('parseResolveInput', () => {
 
   it('trims the name; empty is null', () => {
     expect(parseResolveInput({ name: '  Pizza ', categoryId: 'c' })).toEqual({
-      input: { name: 'Pizza', categoryId: 'c', paybackOf: null },
+      input: { name: 'Pizza', categoryId: 'c', paybackOf: null, tax: noTax },
     })
     expect(parseResolveInput({ name: '   ', categoryId: 'c' })).toMatchObject({
       input: { name: null },

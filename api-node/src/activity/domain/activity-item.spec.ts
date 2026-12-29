@@ -17,6 +17,7 @@ describe('buildActivityItems', () => {
     name: null,
     account: santander,
     categoryId: null,
+    tax: null,
     group: null,
     ...overrides,
   })
@@ -55,6 +56,7 @@ describe('buildActivityItems', () => {
         expect.objectContaining({ id: 'dinner', account: santander }),
         expect.objectContaining({ id: 'bizum', account: bbva }),
       ],
+      tax: null,
     })
     expect(items[2]).toMatchObject({
       kind: 'transaction',
@@ -75,6 +77,7 @@ describe('matchesFilters', () => {
     categoryId: 'food',
     account: { id: 'a', institution: 'Santander', role: null },
     members: [],
+    tax: null,
     ...overrides,
   })
 

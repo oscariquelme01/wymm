@@ -26,6 +26,8 @@ export const ROOT_CATEGORIES = [
     kind: 'expense',
   },
   { systemKey: 'gifts', name: 'Gifts', kind: 'expense' },
+  // Income tax (IRPF) and Autónomo; invoices add their IRPF here (docs/totals.md).
+  { systemKey: 'taxes', name: 'Taxes', kind: 'expense' },
   { systemKey: 'income', name: 'Income', kind: 'income' },
   {
     systemKey: 'savings_investments',

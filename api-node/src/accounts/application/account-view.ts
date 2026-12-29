@@ -1,4 +1,6 @@
 import { Account, AccountRole } from '../domain/account.entity'
+import { availableOf } from 'src/transactions/domain/tax'
+import { Tax } from 'src/transactions/domain/tax-entry.entity'
 
 /** What the API returns for an account (no bank ids or session). */
 export type AccountView = {
@@ -10,11 +12,14 @@ export type AccountView = {
   role: AccountRole | null
   balance: number
   currency: string
-  /** Spendable balance; null when it isn't computed. */
+  /** The Treasury account's balance minus the tax reserves; null for the others. */
   available: number | null
 }
 
-export function toAccountView(account: Account): AccountView {
+export function toAccountView(
+  account: Account,
+  reserves: Record<Tax, number>
+): AccountView {
   return {
     id: account.id!,
     name: account.name,
@@ -23,8 +28,9 @@ export function toAccountView(account: Account): AccountView {
     role: account.role,
     balance: account.balance,
     currency: account.currency,
-    // TODO: for the treasury account this becomes balance − VAT − IRPF
-    // reserves once reserves exist. Other accounts stay null.
-    available: null,
+    available:
+      account.role === 'treasury'
+        ? availableOf(account.balance, reserves)
+        : null,
   }
 }

@@ -62,7 +62,10 @@ export class AnalyticsService {
     if (query.categoryId && !tree.has(query.categoryId)) {
       throw new EntityNotFoundException('Category', query.categoryId)
     }
-    const units = buildUnits(await this.readModel.findRows({ from, to }))
+    const units = buildUnits(
+      await this.readModel.findRows({ from, to }),
+      categories.find((category) => category.systemKey === 'taxes')?.id ?? null
+    )
     return {
       units,
       tree,

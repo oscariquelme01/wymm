@@ -12,5 +12,6 @@ import { TypeOrmAnalyticsReadModel } from './infrastructure/typeorm-analytics-re
     AnalyticsService,
     { provide: ANALYTICS_READ_MODEL, useClass: TypeOrmAnalyticsReadModel },
   ],
+  exports: [ANALYTICS_READ_MODEL],
 })
 export class AnalyticsModule {}

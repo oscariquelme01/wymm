@@ -6,6 +6,7 @@ import { TypeORMTransactionCategorizationRepository } from 'src/transactions/inf
 import { TypeORMTransactionSuggestionsRepository } from 'src/catch-up/infrastructure/typeorm-transaction-suggestions.repository'
 import { TransactionGroupsService } from 'src/transactions/application/transaction-groups.service'
 import { TypeOrmUnitOfWork } from 'src/db/infrastructure/typeorm-unit-of-work'
+import { taxDetailsServiceFor } from './services'
 
 /** The service with real repositories (shared with the controller spec). */
 export function catchUpServiceFor(ctx: TestContext): CatchUpService {
@@ -24,6 +25,7 @@ export function catchUpServiceFor(ctx: TestContext): CatchUpService {
       categories,
       unitOfWork
     ),
+    taxDetailsServiceFor(ctx),
     unitOfWork
   )
 }

@@ -10,7 +10,7 @@ import { TransactionsController } from 'src/transactions/infrastructure/transact
 import { TransactionGroupsController } from 'src/transactions/infrastructure/transaction-groups.controller'
 import { UpdateTransactionUseCase } from 'src/transactions/application/update-transaction.use-case'
 import { TransactionGroupsService } from 'src/transactions/application/transaction-groups.service'
-import { TypeORMTransactionCategorizationRepository } from 'src/transactions/infrastructure/typeorm-transactions-categorization.repository'
+import { updateTransactionUseCaseFor } from 'src/test/services'
 import { TypeORMCategoriesRepository } from 'src/categories/infrastructure/typeorm-categories.repository'
 import { TypeOrmUnitOfWork } from 'src/db/infrastructure/typeorm-unit-of-work'
 import { Account } from 'src/accounts/domain/account.entity'
@@ -48,11 +48,7 @@ describe('ActivityController (Postgres)', () => {
         },
         {
           provide: UpdateTransactionUseCase,
-          useValue: new UpdateTransactionUseCase(
-            ctx.transactions,
-            new TypeORMTransactionCategorizationRepository(ctx.dataSource),
-            categories
-          ),
+          useValue: updateTransactionUseCaseFor(ctx),
         },
         {
           provide: TransactionGroupsService,
@@ -180,6 +176,7 @@ describe('ActivityController (Postgres)', () => {
         categoryId: food,
         account: santanderView,
         members: [],
+        tax: null,
       })
       expect(items[1]).toEqual({
         id: dinnerGroup,
@@ -208,6 +205,7 @@ describe('ActivityController (Postgres)', () => {
             account: bbvaView,
           },
         ],
+        tax: null,
       })
       expect(items[2]).toMatchObject({
         kind: 'group',

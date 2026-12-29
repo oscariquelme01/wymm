@@ -1,6 +1,10 @@
 import { AccountRole } from 'src/accounts/domain/account.entity'
 import { collapseGroups } from 'src/transactions/domain/transaction-group.entity'
 import { SuggestionConfidence } from './transaction-suggestion.entity'
+import {
+  parseTaxDetailsInput,
+  TaxDetailsInput,
+} from 'src/transactions/domain/tax'
 
 /**
  * The catch-up queue's shapes and rules. Pure, so they're unit-tested.
@@ -116,6 +120,8 @@ export type ResolveInput = {
   categoryId: string | null
   /** The expense this money-in transaction pays back. */
   paybackOf: string | null
+  /** Transactions only; every part present (null when it doesn't apply). */
+  tax: Required<TaxDetailsInput>
 }
 
 /** Validates POST /catch-up/:id/resolve's body. Returns an error message or the input. */
@@ -125,10 +131,15 @@ export function parseResolveInput(
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return { error: 'The body must be an object' }
   }
-  const { name, categoryId, paybackOf, ...rest } = body as Record<
-    string,
-    unknown
-  >
+  const {
+    name,
+    categoryId,
+    paybackOf,
+    invoice,
+    taxPayment,
+    business,
+    ...rest
+  } = body as Record<string, unknown>
   if (Object.keys(rest).length) {
     return { error: `Unknown fields: ${Object.keys(rest).join(', ')}` }
   }
@@ -143,10 +154,18 @@ export function parseResolveInput(
       return { error: `${field} must be an id or null` }
     }
   }
+  const tax = parseTaxDetailsInput({ invoice, taxPayment, business })
+  if ('error' in tax) return tax
   const input: ResolveInput = {
     name: name?.trim() || null,
     categoryId: (categoryId as string | null | undefined) ?? null,
     paybackOf: (paybackOf as string | null | undefined) ?? null,
+    // Absent parts are null: resolving sets the whole tax set.
+    tax: {
+      invoice: tax.details.invoice ?? null,
+      taxPayment: tax.details.taxPayment ?? null,
+      business: tax.details.business ?? null,
+    },
   }
   if (!input.categoryId === !input.paybackOf) {
     return { error: 'Send exactly one of categoryId or paybackOf' }

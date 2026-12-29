@@ -12,6 +12,7 @@ import { AnalyticsModule } from './analytics/analytics.module'
 import { CategoriesModule } from './categories/categories.module'
 import { CatchUpModule } from './catch-up/catch-up.module'
 import { ActivityModule } from './activity/activity.module'
+import { TreasuryModule } from './treasury/treasury.module'
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { ActivityModule } from './activity/activity.module'
     CategoriesModule,
     CatchUpModule,
     ActivityModule,
+    TreasuryModule,
   ],
 })
 export class AppModule {}

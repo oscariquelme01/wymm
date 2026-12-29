@@ -338,6 +338,97 @@ describe('CatchUpController (Postgres)', () => {
     })
   })
 
+  describe('tax details', () => {
+    type Entry = { type: string; amount: number; transactionId: string }
+    const entries = () =>
+      ctx.dataSource
+        .getRepository<Entry>('taxEntries')
+        .find()
+        .then((rows) =>
+          rows
+            .map(({ type, amount, transactionId }) => ({
+              type,
+              amount,
+              transactionId,
+            }))
+            .sort((a, b) => a.type.localeCompare(b.type))
+        )
+    const onTreasury = async (amount: number) => {
+      const treasury = await ctx.seedAccount({ role: 'treasury' })
+      return (
+        await ctx.seedTransaction(treasury.id!, {
+          amount,
+          date: new Date('2026-11-05T12:00:00Z'),
+        })
+      ).id!
+    }
+
+    it('an invoice, with a category; undo removes its entries', async () => {
+      const invoice = await onTreasury(3180)
+      const work = await ctx.rootId('income')
+      await resolve(invoice, {
+        name: 'Acme',
+        categoryId: work,
+        invoice: { vat: 630, irpfWithheld: 450, irpfSetAside: 450 },
+      }).expect(200)
+      expect(await entries()).toEqual([
+        { type: 'irpf_set_aside', amount: 450, transactionId: invoice },
+        { type: 'irpf_withheld', amount: 450, transactionId: invoice },
+        { type: 'vat_collected', amount: 630, transactionId: invoice },
+      ])
+      await undo(invoice).expect(200)
+      expect(await entries()).toEqual([])
+    })
+
+    it('a tax payment and a business expense', async () => {
+      const payment = await onTreasury(-630)
+      await resolve(payment, {
+        categoryId: await ctx.rootId('taxes'),
+        taxPayment: 'vat',
+      }).expect(200)
+      const hetzner = await seed(-42, '06')
+      await resolve(hetzner, {
+        categoryId: food,
+        business: { includesVat: true, deductible: true },
+      }).expect(200)
+      expect(await entries()).toEqual([
+        { type: 'irpf_deduction', amount: -10.41, transactionId: hetzner },
+        { type: 'vat_deductible', amount: -7.29, transactionId: hetzner },
+        { type: 'vat_paid', amount: -630, transactionId: payment },
+      ])
+      await undo(hetzner).expect(200)
+      expect((await entries()).map((e) => e.transactionId)).toEqual([payment])
+    })
+
+    it('a payback leaves no entries behind on undo', async () => {
+      const expense = await seed(-40, '03')
+      const bizum = await seed(20, '05')
+      await categorize(expense)
+      // Money in outside Treasury can't be an invoice: 400, nothing written.
+      await resolve(bizum, {
+        paybackOf: expense,
+        invoice: { vat: 1, irpfWithheld: 1, irpfSetAside: 1 },
+      }).expect(400)
+      expect(await ctx.groups.count()).toBe(0)
+      await resolve(bizum, { paybackOf: expense }).expect(200)
+      await undo(bizum).expect(200)
+      expect(await entries()).toEqual([])
+    })
+
+    it('rejects tax details that do not fit', async () => {
+      const out = await seed(-10, '01')
+      const groupId = await group([await seed(-5, '02'), await seed(5, '02')])
+      await resolve(out, { categoryId: food, taxPayment: 'vat' }).expect(400) // not Treasury
+      await resolve(out, { categoryId: food, taxPayment: 'iva' }).expect(400)
+      await resolve(groupId, {
+        categoryId: food,
+        business: { includesVat: true, deductible: false },
+      }).expect(400) // a group
+      expect(await entries()).toEqual([])
+      expect(await categoryOf(out)).toBeNull() // rolled back
+    })
+  })
+
   describe('GET /catch-up/:id/payback-candidates', () => {
     it('lists outflows newest first, with group totals, filtered by q', async () => {
       const bizum = await seed(15, '20')

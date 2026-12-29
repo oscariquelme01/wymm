@@ -1,8 +1,7 @@
 import { BadRequestException } from '@nestjs/common'
 import { TestContext } from 'src/test/test-context'
 import { UpdateTransactionUseCase } from './update-transaction.use-case'
-import { TypeORMTransactionCategorizationRepository } from '../infrastructure/typeorm-transactions-categorization.repository'
-import { TypeORMCategoriesRepository } from 'src/categories/infrastructure/typeorm-categories.repository'
+import { updateTransactionUseCaseFor } from 'src/test/services'
 import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions'
 
 describe('UpdateTransactionUseCase (Postgres)', () => {
@@ -12,11 +11,7 @@ describe('UpdateTransactionUseCase (Postgres)', () => {
 
   beforeAll(async () => {
     ctx = await TestContext.create()
-    useCase = new UpdateTransactionUseCase(
-      ctx.transactions,
-      new TypeORMTransactionCategorizationRepository(ctx.dataSource),
-      new TypeORMCategoriesRepository(ctx.dataSource)
-    )
+    useCase = updateTransactionUseCaseFor(ctx)
   }, 120_000)
 
   afterAll(async () => {

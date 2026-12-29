@@ -32,7 +32,11 @@ RUN echo 'server { \
     location = /index.html { \
         add_header Cache-Control "no-cache"; \
     } \
-    location ~ ^/(sw\.js|registerSW\.js|manifest\.webmanifest)$ { \
+    location ~ ^/(sw\.js|registerSW\.js)$ { \
+        add_header Cache-Control "no-cache"; \
+    } \
+    location = /manifest.webmanifest { \
+        default_type application/manifest+json; \
         add_header Cache-Control "no-cache"; \
     } \
     location /assets/ { \

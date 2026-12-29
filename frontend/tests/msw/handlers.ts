@@ -8,6 +8,9 @@ import * as catchUp from '../fixtures/catch-up'
 
 export const api = (path: string) => `${env.apiBaseUrl}${path}`
 
+/** A VAPID-shaped public key (65 bytes, base64url) for `GET /push/public-key`. */
+export const pushPublicKey = btoa(String.fromCharCode(4, ...Array.from({ length: 64 }, (_, index) => index + 1))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+
 export const handlers = [
   http.get(api('/accounts'), () => HttpResponse.json(fixtures.accounts)),
   http.patch(api('/accounts/:id'), async ({ params, request }) => {
@@ -44,6 +47,10 @@ export const handlers = [
     return HttpResponse.json(catchUp.paybackCandidates.filter((candidate) => candidate.name.toLowerCase().includes(q)))
   }),
   http.post(api('/catch-up/:id/resolve'), () => HttpResponse.json({ left: catchUp.catchUpItems.length - 1 })),
+  http.get(api('/push/public-key'), () => HttpResponse.json({ publicKey: pushPublicKey })),
+  http.post(api('/push/subscriptions'), () => new HttpResponse(null, { status: 204 })),
+  http.delete(api('/push/subscriptions'), () => new HttpResponse(null, { status: 204 })),
+  http.post(api('/push/test'), () => new HttpResponse(null, { status: 204 })),
   http.get(api('/treasury'), () => HttpResponse.json(catchUp.treasury)),
   http.get(api('/treasury/entries'), () => HttpResponse.json({ items: [], hasMore: false })),
   http.post(api('/treasury/adjustments'), () => HttpResponse.json(catchUp.treasury)),

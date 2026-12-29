@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- WIMM: a two-tone W (money in, money out) on the app's dark background. -->
+  <rect width="512" height="512" rx="112" fill="#101010"/>
+  <g fill="none" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 164 L188 352 L256 212" stroke="#99FFE4"/>
+    <path d="M256 212 L324 352 L388 164" stroke="#FFC799"/>
+  </g>
+</svg>

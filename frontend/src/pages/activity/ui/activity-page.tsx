@@ -95,7 +95,7 @@ export function ActivityPage() {
             className="absolute inset-y-0 right-0 z-10 hidden w-[340px] max-w-full border-l border-border-control bg-surface shadow-[-16px_0_32px_rgb(0_0_0/0.4)] xl:block"
           >
             {/* Stays in view while the table scrolls under it. */}
-            <div className="sticky top-0 max-h-dvh overflow-y-auto px-5 pt-3 pb-5">
+            <div className="sticky top-[env(safe-area-inset-top)] max-h-[calc(100dvh-env(safe-area-inset-top))] overflow-y-auto px-5 pt-3 pb-5">
               <TransactionDetails
                 key={selected.id}
                 item={selected}

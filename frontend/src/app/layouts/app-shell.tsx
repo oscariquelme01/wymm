@@ -13,7 +13,10 @@ export function AppShell() {
   }, [loadCount])
 
   return (
-    <div className="flex min-h-dvh">
+    // Installed on iOS (status bar `black-translucent`) the page runs under the status bar and
+    // the rounded corners: pad by the safe areas, and keep a strip of background behind the clock.
+    <div className="flex min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[env(safe-area-inset-top)] bg-background" />
       <Sidebar catchUpCount={catchUpCount} />
       <NavRail catchUpCount={catchUpCount} />
       {/* Room for the phone's tab bar below the content; a rounded panel on desktop. */}

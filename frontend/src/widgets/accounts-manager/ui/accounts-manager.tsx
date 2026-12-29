@@ -6,6 +6,7 @@ import { formatMoney } from '@shared/lib/format-money'
 import { redirectTo } from '@shared/lib/redirect'
 import { BackIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, LoadError, Menu, SearchIcon, Skeleton } from '@shared/ui'
 import { countryCodes, countryName, DEFAULT_COUNTRY, filterBanks, useBanks } from '../model/banks'
+import { NotificationsRow } from './notifications-row'
 
 type Step = { at: 'list' } | { at: 'pick' } | { at: 'leave'; bank: string }
 
@@ -77,6 +78,7 @@ function AccountList({ justConnected, onConnect }: { justConnected: string[]; on
         <span aria-hidden="true" className="text-lg leading-none">+</span>
         Connect a bank
       </button>
+      <NotificationsRow />
     </div>
   )
 }

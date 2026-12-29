@@ -54,7 +54,7 @@ export function NavRail({ catchUpCount }: AppNavProps) {
   return (
     <nav
       aria-label="Main"
-      className="sticky top-0 hidden h-dvh w-[84px] flex-none flex-col gap-2 border-r border-divider px-1.5 py-6 text-[11px] leading-[14px] font-medium md:flex xl:hidden"
+      className="sticky top-[env(safe-area-inset-top)] hidden h-[calc(100dvh-env(safe-area-inset-top))] w-[84px] flex-none flex-col gap-2 border-r border-divider px-1.5 py-6 text-[11px] leading-[14px] font-medium md:flex xl:hidden"
     >
       {navItems.filter((item) => !item.desktopOnly).map((item) => (
         <NavLink
@@ -78,7 +78,7 @@ export function NavRail({ catchUpCount }: AppNavProps) {
 export function Sidebar({ catchUpCount }: AppNavProps) {
   const current = useCurrent()
   return (
-    <aside className="sticky top-0 hidden h-dvh w-56 flex-none flex-col gap-6 px-3 py-[18px] text-sm xl:flex">
+    <aside className="sticky top-[env(safe-area-inset-top)] hidden h-[calc(100dvh-env(safe-area-inset-top))] w-56 flex-none flex-col gap-6 px-3 py-[18px] text-sm xl:flex">
       <div className="px-2.5 text-base font-semibold tracking-[-0.02em]">
         Where is my <span className="text-positive">Money</span>
       </div>

@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 const src = (dir: string) => fileURLToPath(new URL(`./src/${dir}`, import.meta.url))
 
@@ -11,7 +12,36 @@ export default defineConfig(({ mode }) => {
   const apiTarget = loadEnv(mode, process.cwd(), 'API_').API_PROXY_TARGET || 'http://localhost:3000'
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      // An installable app with its own service worker (`src/app/service-worker/sw.ts`) for push.
+      // Off in `npm run dev` unless `PWA_DEV=true`; try it with `npm run build && npm run preview`.
+      VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src/app/service-worker',
+        filename: 'sw.ts',
+        registerType: 'autoUpdate',
+        injectRegister: 'script-defer',
+        manifest: {
+          name: 'Where is my Money',
+          short_name: 'WIMM',
+          description: 'Where your money went, and what’s really yours.',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          background_color: '#101010',
+          theme_color: '#101010',
+          icons: [
+            { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+        injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'] },
+        devOptions: { enabled: process.env.PWA_DEV === 'true', type: 'module' },
+      }),
+    ],
     resolve: {
       alias: {
         '@app': src('app'),

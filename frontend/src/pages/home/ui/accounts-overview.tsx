@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { AccountsManager } from '@widgets/accounts-manager'
 import { accountTitle, sortAccounts, totalBalance, useAccountsStore, type Account } from '@entities/account'
 import { routes } from '@shared/config'
+import { cn } from '@shared/lib/cn'
 import { formatMoney } from '@shared/lib/format-money'
-import { LoadError, Skeleton } from '@shared/ui'
+import { Dialog, LoadError, Skeleton } from '@shared/ui'
 import { CatchUpBanner } from './catch-up-link'
 
 /** The total across accounts, then each account by role. Phone: a list; tablet and desktop: a grid. */
@@ -48,7 +51,7 @@ export function AccountsOverview() {
         <div className="grid grid-cols-2 items-end gap-8 xl:contents">
           <div className="flex flex-col">
             <Total amount={total} />
-            <ManageAccountsLink className="h-8 text-[13px]" />
+            <ManageAccountsButton className="h-8 text-[13px]" />
           </div>
           <CatchUpBanner className="xl:hidden" />
         </div>
@@ -73,12 +76,23 @@ function Total({ amount }: { amount: string | null }) {
   )
 }
 
+const manageClass = 'flex items-center self-start font-medium text-muted-foreground hover:text-foreground'
+
+/** Phones: the Accounts page. */
 function ManageAccountsLink({ className }: { className: string }) {
-  // TODO(accounts): a dialog over Home on tablet and desktop, as designed; the page for now.
+  return <Link to={routes.accounts} className={cn(manageClass, className)}>Manage accounts</Link>
+}
+
+/** Tablet and desktop: the accounts manager in a dialog over Home. */
+function ManageAccountsButton({ className }: { className: string }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Link to={routes.accounts} className={`flex items-center self-start font-medium text-muted-foreground hover:text-foreground ${className}`}>
-      Manage accounts
-    </Link>
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={cn(manageClass, className)}>Manage accounts</button>
+      <Dialog title="Accounts" open={open} onOpenChange={setOpen}>
+        <AccountsManager />
+      </Dialog>
+    </>
   )
 }
 

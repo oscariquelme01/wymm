@@ -100,6 +100,18 @@ describe('HomePage', () => {
   })
 
 
+  it('opens the accounts manager over Home (tablet and desktop), and closes it', async () => {
+    const user = userEvent.setup()
+    renderHome()
+    await user.click((await screen.findAllByRole('button', { name: 'Manage accounts' }))[0]!)
+    const dialog = await screen.findByRole('dialog', { name: 'Accounts' })
+    expect(await within(dialog).findAllByRole('button', { name: /^What this account is for/ })).toHaveLength(3)
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Phones go to the page instead.
+    expect(screen.getByRole('link', { name: 'Manage accounts' })).toHaveAttribute('href', '/accounts')
+  })
+
   it('offers to retry when the totals fail', async () => {
     const user = userEvent.setup()
     server.use(http.get(api('/analytics/summary'), () => HttpResponse.json({ message: 'boom' }, { status: 500 }), { once: true }))

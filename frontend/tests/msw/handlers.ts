@@ -10,6 +10,14 @@ export const api = (path: string) => `${env.apiBaseUrl}${path}`
 
 export const handlers = [
   http.get(api('/accounts'), () => HttpResponse.json(fixtures.accounts)),
+  http.patch(api('/accounts/:id'), async ({ params, request }) => {
+    const account = fixtures.accounts.find((entry) => entry.id === params.id)
+    const { role } = await request.json() as { role: string | null }
+    return account ? HttpResponse.json({ ...account, role }) : HttpResponse.json({ message: 'Not found' }, { status: 404 })
+  }),
+  http.get(api('/banking/list-banks'), ({ request }) =>
+    HttpResponse.json(fixtures.banksByCountry[new URL(request.url).searchParams.get('country') ?? ''] ?? [])),
+  http.post(api('/auth/connect-account'), () => HttpResponse.json({ url: 'https://bank.example/consent?ref=abc' })),
   http.get(api('/catch-up/count'), () => HttpResponse.json({ count: 10 })),
   http.get(api('/categories'), () => HttpResponse.json(fixtures.categories)),
   http.get(api('/analytics/summary'), () => HttpResponse.json(fixtures.summary)),

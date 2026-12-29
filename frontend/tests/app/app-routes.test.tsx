@@ -22,6 +22,13 @@ describe('AppRoutes', () => {
     expect(within(sidebar!).getByRole('link', { name: /Home/ })).not.toHaveAttribute('aria-current')
   })
 
+  it('counts Accounts as part of Home in the nav', () => {
+    renderAt('/accounts')
+    const [sidebar] = screen.getAllByRole('navigation', { name: 'Main' })
+    expect(within(sidebar!).getByRole('link', { name: /Home/ })).toHaveClass('text-foreground')
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+  })
+
   it('shows not found for unknown paths', () => {
     renderAt('/nope')
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()

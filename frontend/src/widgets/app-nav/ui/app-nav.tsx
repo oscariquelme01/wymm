@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { routes } from '@shared/config'
 import { cn } from '@shared/lib/cn'
 import { navItems, type NavItem } from '../model/nav-items'
@@ -16,8 +16,15 @@ function CatchUpCount({ item, count }: { item: NavItem; count?: number }) {
 // `end` on Home only: every path starts with `/`.
 const isEnd = (item: NavItem) => item.to === routes.home
 
+/** Is the item's section on screen: its own path, or one it also covers. */
+function useCurrent() {
+  const { pathname } = useLocation()
+  return (item: NavItem, isActive: boolean) => isActive || !!item.alsoCurrentOn?.some((path) => pathname.startsWith(path))
+}
+
 /** Phone: tab bar at the bottom. */
 export function BottomTabs({ catchUpCount }: AppNavProps) {
+  const current = useCurrent()
   return (
     <nav
       aria-label="Main"
@@ -30,7 +37,7 @@ export function BottomTabs({ catchUpCount }: AppNavProps) {
           end={isEnd(item)}
           className={({ isActive }) => cn(
             'flex h-[50px] flex-col items-center justify-center gap-1',
-            isActive ? 'text-foreground' : 'text-muted-foreground',
+            current(item, isActive) ? 'text-foreground' : 'text-muted-foreground',
           )}
         >
           <item.icon width={20} height={20} />
@@ -43,6 +50,7 @@ export function BottomTabs({ catchUpCount }: AppNavProps) {
 
 /** Tablet: a rail on the left. */
 export function NavRail({ catchUpCount }: AppNavProps) {
+  const current = useCurrent()
   return (
     <nav
       aria-label="Main"
@@ -55,7 +63,7 @@ export function NavRail({ catchUpCount }: AppNavProps) {
           end={isEnd(item)}
           className={({ isActive }) => cn(
             'flex h-[60px] flex-col items-center justify-center gap-[5px] rounded-lg',
-            isActive ? 'bg-rail-active text-foreground' : 'text-muted-foreground',
+            current(item, isActive) ? 'bg-rail-active text-foreground' : 'text-muted-foreground',
           )}
         >
           <item.icon width={20} height={20} />
@@ -68,6 +76,7 @@ export function NavRail({ catchUpCount }: AppNavProps) {
 
 /** Desktop: a sidebar with the name and every section. */
 export function Sidebar({ catchUpCount }: AppNavProps) {
+  const current = useCurrent()
   return (
     <aside className="sticky top-0 hidden h-dvh w-56 flex-none flex-col gap-6 px-3 py-[18px] text-sm xl:flex">
       <div className="px-2.5 text-base font-semibold tracking-[-0.02em]">
@@ -81,7 +90,7 @@ export function Sidebar({ catchUpCount }: AppNavProps) {
             end={isEnd(item)}
             className={({ isActive }) => cn(
               'flex h-[34px] items-center gap-2.5 rounded-sm px-2.5',
-              isActive ? 'bg-divider text-foreground' : 'text-muted-foreground hover:text-foreground',
+              current(item, isActive) ? 'bg-divider text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <item.icon width={17} height={17} className="flex-none" />

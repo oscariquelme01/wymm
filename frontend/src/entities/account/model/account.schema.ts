@@ -11,6 +11,8 @@ export const accountSchema = z.object({
   name: z.string(),
   /** The bank: `Sabadell`. */
   institution: z.string(),
+  /** Without spaces, as the bank sends it; `null` when it doesn't. */
+  iban: z.string().nullable(),
   role: accountRoleSchema.nullable(),
   /** The bank's latest booked balance, in euros. */
   balance: z.number(),

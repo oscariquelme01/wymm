@@ -1,3 +1,6 @@
 export { accountListSchema, accountRoleSchema, accountSchema, type Account, type AccountRole } from './model/account.schema'
+export { bankListSchema, bankSchema, type Bank } from './model/bank.schema'
 export { useAccountsStore } from './model/accounts.store'
 export { accountLabel, accountRoleLabels, accountTitle, sortAccounts, totalBalance } from './lib/account-role'
+export { connectAccount, listBanks } from './api/accounts'
+export { formatIban } from './lib/iban'

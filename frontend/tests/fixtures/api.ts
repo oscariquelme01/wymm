@@ -2,10 +2,18 @@
 // by `npm run dev:mock`, so a mock change can't hide a contract change.
 
 export const accounts = [
-  { id: 'a-wants', name: 'Cuenta Smart', institution: 'Santander', role: 'wants', balance: 883.76, currency: 'EUR', available: null },
-  { id: 'a-treasury', name: 'Cuenta Expansión', institution: 'Sabadell', role: 'treasury', balance: 15400, currency: 'EUR', available: 10305.66 },
-  { id: 'a-needs', name: 'Cuenta Online', institution: 'BBVA', role: 'needs', balance: 1005.84, currency: 'EUR', available: null },
+  { id: 'a-wants', name: 'Cuenta Smart', institution: 'Santander', iban: 'ES9121000418450200051332', role: 'wants', balance: 883.76, currency: 'EUR', available: null },
+  { id: 'a-treasury', name: 'Cuenta Expansión', institution: 'Sabadell', iban: 'ES7620770024003102575766', role: 'treasury', balance: 15400, currency: 'EUR', available: 10305.66 },
+  { id: 'a-needs', name: 'Cuenta Online', institution: 'BBVA', iban: null, role: 'needs', balance: 1005.84, currency: 'EUR', available: null },
 ]
+
+const bank = (name: string, country = 'ES') => ({ name, country, accountTypes: ['account'], maximumConsentValidity: 7776000 })
+
+/** `GET /banking/list-banks?country=…`: none outside these. */
+export const banksByCountry: Record<string, ReturnType<typeof bank>[]> = {
+  ES: [bank('Abanca'), bank('BBVA'), bank('CaixaBank'), bank('Ibercaja'), bank('Santander')],
+  PT: [bank('Millennium BCP', 'PT'), bank('Novo Banco', 'PT')],
+}
 
 const root = (systemKey: string, name: string, kind: string) => ({ id: `c-${systemKey}`, name, parentId: null, kind, isSystem: true, systemKey })
 

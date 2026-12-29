@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common'
+import { Controller, Get, Param, Query } from '@nestjs/common'
 import ListBanksUseCase from '../application/list-banks.use-case'
 import GetSessionDataUseCase from '../application/get-session-data.use-case'
 
@@ -9,9 +9,10 @@ export class BankingController {
     private readonly getSessionDataUseCase: GetSessionDataUseCase
   ) {}
 
+  /** ?country=ES (required) */
   @Get('list-banks')
-  async listBanks() {
-    return await this.listBanksUseCase.execute()
+  async listBanks(@Query('country') country?: string) {
+    return await this.listBanksUseCase.execute(country)
   }
 
   @Get('session/:sessionId')

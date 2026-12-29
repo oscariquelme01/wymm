@@ -49,7 +49,7 @@ export class Initial1796812125477 implements MigrationInterface {
       `CREATE TYPE "public"."accounts_role_enum" AS ENUM('treasury', 'needs', 'wants')`
     )
     await queryRunner.query(
-      `CREATE TABLE "accounts" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying NOT NULL, "currency" character varying NOT NULL, "role" "public"."accounts_role_enum", "institution" character varying NOT NULL, "balance" numeric NOT NULL, "externalId" character varying NOT NULL, "iban" character varying NOT NULL, "sessionId" uuid, CONSTRAINT "PK_5a7a02c20412299d198e097a8fe" PRIMARY KEY ("id"))`
+      `CREATE TABLE "accounts" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "name" character varying NOT NULL, "currency" character varying NOT NULL, "role" "public"."accounts_role_enum", "institution" character varying NOT NULL, "balance" numeric NOT NULL, "externalId" character varying NOT NULL, "iban" character varying, "identificationHash" character varying, "sessionId" uuid, CONSTRAINT "PK_5a7a02c20412299d198e097a8fe" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
       `CREATE UNIQUE INDEX "UQ_accounts_treasury" ON "accounts" ("role") WHERE "role" = 'treasury'`

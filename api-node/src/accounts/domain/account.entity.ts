@@ -14,7 +14,14 @@ export interface Account extends BaseModel {
   role: AccountRole | null
   institution: string
   balance: number
+  /** The bank's account uid: changes with every consent (session). */
   externalId: string
-  iban: string
+  /** Without spaces. Null when the bank doesn't send one. */
+  iban: string | null
+  /**
+   * Enable Banking's account identification hash: the same across consents.
+   * Identifies accounts without an IBAN when the bank is reconnected.
+   */
+  identificationHash: string | null
   session: Session
 }

@@ -1,10 +1,12 @@
 import { Account, AccountRole } from '../domain/account.entity'
 
-/** What the API returns for an account (no bank ids, IBAN or session). */
+/** What the API returns for an account (no bank ids or session). */
 export type AccountView = {
   id: string
   name: string
   institution: string
+  /** Without spaces; null when the bank doesn't send one. */
+  iban: string | null
   role: AccountRole | null
   balance: number
   currency: string
@@ -17,6 +19,7 @@ export function toAccountView(account: Account): AccountView {
     id: account.id!,
     name: account.name,
     institution: account.institution,
+    iban: account.iban,
     role: account.role,
     balance: account.balance,
     currency: account.currency,

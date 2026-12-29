@@ -1,5 +1,7 @@
 export interface AddBankAccountDTO {
+  /** The bank's name, as listed by GET /banking/list-banks. */
   institutionId: string
+  /** ISO 3166 alpha-2, uppercase. */
   country: string
 }
 
@@ -11,10 +13,15 @@ export interface BankData {
 }
 
 export interface AccountData {
+  /** The bank's uid for this account: changes with every session. */
   id: string
   name: string
   currency: string
-  iban: string
+  /** Without spaces; null when the bank doesn't send one. */
+  iban: string | null
+  /** Stable across sessions (Enable Banking's identification_hash). */
+  identificationHash: string
+  /** The account servicer's name, else the bank the user connected. */
   institution: string
 }
 
@@ -64,8 +71,13 @@ export interface BalanceData {
 }
 
 export interface IBankingProvider {
-  listAvailableBanks(): Promise<BankData[]>
-  startBankAuth(name: string, country: string): Promise<string>
+  /** Banks of one country (ISO 3166 alpha-2, uppercase). */
+  listAvailableBanks(country: string): Promise<BankData[]>
+  /**
+   * Returns the URL to send the user to. `state` comes back on the
+   * callback, so the caller can check the callback is one it started.
+   */
+  startBankAuth(name: string, country: string, state: string): Promise<string>
   authorizeSession(code: string): Promise<SessionData>
   getSessionData(sessionId: string): Promise<SessionData>
   getTransactions(

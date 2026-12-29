@@ -1,4 +1,4 @@
-import { Inject, Logger } from '@nestjs/common'
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common'
 import {
   BANKING_PROVIDER,
   type IBankingProvider,
@@ -11,7 +11,16 @@ import {
   SESSIONS_REPOSITORY,
   type SessionsRepository,
 } from 'src/sessions/domain/sessions.repository.interface'
+import { PendingAuthStates } from './pending-auth-states'
 
+/**
+ * The bank redirected back: turns the code into a session and stores its
+ * accounts. A reconnected account is found again by its IBAN, or (without
+ * one) by Enable Banking's identification hash: both stay the same across
+ * consents, unlike the account uid (`externalId`), which changes with every
+ * session. Reconnecting updates the bank ids, never the user-facing name.
+ */
+@Injectable()
 export default class AuthorizeBankUseCase {
   private readonly logger = new Logger(AuthorizeBankUseCase.name)
 
@@ -21,56 +30,49 @@ export default class AuthorizeBankUseCase {
     @Inject(ACCOUNTS_REPOSITORY)
     private readonly accountsRepository: AccountsRepository,
     @Inject(SESSIONS_REPOSITORY)
-    private readonly sessionsRepository: SessionsRepository
+    private readonly sessionsRepository: SessionsRepository,
+    private readonly pendingStates: PendingAuthStates
   ) {}
 
-  async execute(code: string) {
-    this.logger.log(`Authorizasing session with code ${code}`)
-    const sessionData = await this.bankingProvider.authorizeSession(code)
+  async execute(code: unknown, state: unknown): Promise<void> {
+    if (!this.pendingStates.consume(state)) {
+      throw new BadRequestException('Unknown or expired state')
+    }
+    if (typeof code !== 'string' || !code) {
+      throw new BadRequestException('The bank sent no authorization code')
+    }
 
-    this.logger.debug(
-      `Saving sessionId ${sessionData.sessionId} to DB. Session expires in ${String(sessionData.validUntil)}`
-    )
-    const sessionEntry = await this.sessionsRepository.save({
+    const sessionData = await this.bankingProvider.authorizeSession(code)
+    const session = await this.sessionsRepository.save({
       sessionId: sessionData.sessionId,
       expiresAt: sessionData.validUntil,
     })
 
     for (const accountData of sessionData.accountsData) {
-      this.logger.debug(`Processing account with external id ${accountData.id}`)
-
-      // search by iban cause external id changes based on session
-      const existingAccount = await this.accountsRepository.findOneBy({
+      const existing = await this.accountsRepository.findOneBy(
+        accountData.iban
+          ? { iban: accountData.iban }
+          : { identificationHash: accountData.identificationHash }
+      )
+      const bankIds = {
+        externalId: accountData.id,
         iban: accountData.iban,
-      })
-
-      if (existingAccount) {
-        this.logger.debug(
-          `Account exists (id: ${existingAccount.id}). Updating session linkage.`
-        )
-
-        await this.accountsRepository.save({
-          ...existingAccount,
-          externalId: accountData.id,
-          name: accountData.name,
-          currency: 'EUR',
-          iban: accountData.iban,
-          institution: accountData.institution,
-          session: { id: sessionEntry.id },
-        })
+        identificationHash: accountData.identificationHash,
+        institution: accountData.institution,
+        session: { id: session.id },
+      }
+      if (existing) {
+        this.logger.log(`Reconnected account ${existing.id}`)
+        await this.accountsRepository.update({ id: existing.id }, bankIds)
       } else {
-        this.logger.debug(`Account does not exist. Creating new account.`)
-
         await this.accountsRepository.save({
-          name: accountData.name,
+          ...bankIds,
+          name: accountData.name || accountData.institution,
           currency: 'EUR',
-          externalId: accountData.id,
           balance: 0,
           role: null, // assigned by the user (PATCH /accounts/:id)
-          iban: accountData.iban,
-          institution: accountData.institution,
-          session: { id: sessionEntry.id },
         })
+        this.logger.log(`Connected new account at ${accountData.institution}`)
       }
     }
   }

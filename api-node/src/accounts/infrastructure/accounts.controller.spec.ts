@@ -43,21 +43,28 @@ describe('AccountsController (Postgres)', () => {
     const account = await ctx.seedAccount({
       name: 'Checking',
       institution: 'Santander',
+      iban: 'ES9121000418450200051332',
       balance: 1234.56,
       role: 'needs',
     })
+    const card = await ctx.seedAccount({ name: 'Card', iban: null })
     const body: unknown = (await http().get('/accounts').expect(200)).body
-    expect(body).toEqual([
-      {
-        id: account.id,
-        name: 'Checking',
-        institution: 'Santander',
-        role: 'needs',
-        balance: 1234.56,
-        currency: 'EUR',
-        available: null,
-      },
-    ])
+    expect(body).toEqual(
+      expect.arrayContaining([
+        {
+          id: account.id,
+          name: 'Checking',
+          institution: 'Santander',
+          iban: 'ES9121000418450200051332',
+          role: 'needs',
+          balance: 1234.56,
+          currency: 'EUR',
+          available: null,
+        },
+        expect.objectContaining({ id: card.id, iban: null }),
+      ])
+    )
+    expect(body).toHaveLength(2)
   })
 
   it('updates the role and the name, and answers with the same shape', async () => {
@@ -72,6 +79,7 @@ describe('AccountsController (Postgres)', () => {
       id: account.id,
       name: 'Fun money',
       institution: 'Test Bank',
+      iban: account.iban,
       role: 'wants',
       balance: 10,
       currency: 'EUR',

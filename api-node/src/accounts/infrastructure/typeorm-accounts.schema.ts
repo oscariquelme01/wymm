@@ -35,6 +35,11 @@ const AccountsSchema = new EntitySchema<Account>({
     },
     iban: {
       type: String,
+      nullable: true,
+    },
+    identificationHash: {
+      type: String,
+      nullable: true,
     },
   },
   indices: [

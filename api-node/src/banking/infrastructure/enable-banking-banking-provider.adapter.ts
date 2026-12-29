@@ -33,16 +33,21 @@ function getPrivateKey(): KeyObject {
   return cachedKey
 }
 
+/** IBANs are stored without spaces; missing or blank is null. */
+function normalizeIban(iban: string | undefined | null): string | null {
+  return iban?.replace(/\s/g, '') || null
+}
+
 export const enableBankingConfig = {
   baseUrl: env.enableBanking.baseUrl,
 }
 
 @Injectable()
 export class EnableBankingBankingProviderAdapter implements IBankingProvider {
-  async listAvailableBanks() {
+  async listAvailableBanks(country: string) {
     const availablebanks: Array<BankData> = []
     const response = await this.makeRequest<EnableBankingTypes.AspspsResponse>(
-      '/aspsps',
+      `/aspsps?${new URLSearchParams({ country }).toString()}`,
       'GET'
     )
 
@@ -66,8 +71,12 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
     return availablebanks
   }
 
-  async startBankAuth(name: string, country: string): Promise<string> {
-    const availableBanks = await this.listAvailableBanks()
+  async startBankAuth(
+    name: string,
+    country: string,
+    state: string
+  ): Promise<string> {
+    const availableBanks = await this.listAvailableBanks(country)
     const filteredBanks = availableBanks.filter(
       (bank) => bank.name === name && bank.country === country
     )
@@ -90,7 +99,8 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
         name: name,
         country: country,
       },
-      psu_types: bank,
+      // Personal accounts: EB's default depends on the bank, so say it.
+      psu_type: 'personal',
       access: {
         balances: true,
         transactions: true,
@@ -98,7 +108,7 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
           now.getTime() + bank.maximumConsentValidity * 1000
         ).toISOString(),
       },
-      state: crypto.randomUUID(),
+      state,
       redirect_url: env.enableBanking.redirectURL,
     }
 
@@ -146,8 +156,9 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
         id: account.uid,
         name: account.name,
         currency: account.currency,
-        iban: account.account_id?.iban || 'undefined', // necessary guardrails cause not all banks send those
-        institution: account.account_servicer?.name || 'undefined',
+        iban: normalizeIban(account.account_id?.iban),
+        identificationHash: account.identification_hash,
+        institution: account.account_servicer?.name || response.aspsp.name,
       })
     }
 
@@ -192,8 +203,9 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
         id: account,
         name: accountData.name,
         currency: accountData.currency,
-        iban: accountData.account_id?.iban || 'undefined', // necessary guardrails cause not all banks send those
-        institution: accountData.account_servicer?.name || 'undefined',
+        iban: normalizeIban(accountData.account_id?.iban),
+        identificationHash: accountData.identification_hash,
+        institution: accountData.account_servicer?.name || response.aspsp.name,
       })
     }
 
@@ -287,9 +299,11 @@ export class EnableBankingBankingProviderAdapter implements IBankingProvider {
       creditorName: t.creditor?.name,
       debtorName: t.debtor?.name,
       counterpartIban:
-        direction === 'CRDT'
-          ? t.debtor_account?.iban
-          : t.creditor_account?.iban,
+        normalizeIban(
+          direction === 'CRDT'
+            ? t.debtor_account?.iban
+            : t.creditor_account?.iban
+        ) ?? undefined,
     }
   }
 

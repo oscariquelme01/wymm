@@ -44,6 +44,9 @@ export const handlers = [
     return HttpResponse.json(catchUp.paybackCandidates.filter((candidate) => candidate.name.toLowerCase().includes(q)))
   }),
   http.post(api('/catch-up/:id/resolve'), () => HttpResponse.json({ left: catchUp.catchUpItems.length - 1 })),
+  http.get(api('/treasury'), () => HttpResponse.json(catchUp.treasury)),
+  http.get(api('/treasury/entries'), () => HttpResponse.json({ items: [], hasMore: false })),
+  http.post(api('/treasury/adjustments'), () => HttpResponse.json(catchUp.treasury)),
   http.get(api('/activity'), ({ request }) =>
     HttpResponse.json({ items: activity.answerActivity(activity.decemberActivity, new URL(request.url).searchParams) })),
   http.get(api('/activity/:id'), ({ params }) => {

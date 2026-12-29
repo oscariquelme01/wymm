@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useShallow } from 'zustand/react/shallow'
 import { useCategoriesStore } from '@entities/category'
+import { useTreasuryStore } from '@entities/treasury'
 import { cn } from '@shared/lib/cn'
 import { LoadError, Skeleton } from '@shared/ui'
 import { backToFront, primaryAction, type Draft } from '../model/card'
@@ -41,10 +42,11 @@ export function CatchUpPage() {
   }, [requestedId, items.status, open])
 
   const categories = categoriesRequest.data ?? []
+  const rates = useTreasuryStore((state) => state.treasury.data?.rates)
   const phase = items.status === 'ready' || items.data ? queuePhase(queue) : null
   const item = phase === 'card' ? items.data?.find((entry) => entry.id === queue.currentId) ?? null : null
   const draft: Draft = item ? drafts[item.id] ?? {} : {}
-  const primary = item ? primaryAction(item, draft, categories) : null
+  const primary = item ? primaryAction(item, draft, categories, rates) : null
   const target = undoTarget(queue)
   const canUndo = !!target && !inFlight[target.id]
 

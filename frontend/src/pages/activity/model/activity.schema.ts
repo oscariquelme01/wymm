@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { accountRoleSchema } from '@entities/account'
+import { taxDetailsSchema, type TaxDetails } from '@entities/treasury'
 
 // `GET /activity?month=YYYY-MM`, and the edits: `PATCH /transactions/:id`, `PATCH /groups/:id`,
 // `DELETE /groups/:id`. Amounts are euros, signed: money in is positive. Dates are `YYYY-MM-DD`.
@@ -31,6 +32,8 @@ export const activityItemSchema = z.object({
   account: accountRefSchema,
   /** A group's transactions; none for a transaction. */
   members: z.array(memberSchema),
+  /** What it means for the Treasury reserves; `null` when nothing. */
+  tax: taxDetailsSchema.nullable(),
 })
 
 export const activityListSchema = z.object({
@@ -41,5 +44,5 @@ export const activityListSchema = z.object({
 export type ActivityItem = z.infer<typeof activityItemSchema>
 export type ActivityMember = z.infer<typeof memberSchema>
 
-export type TransactionPatch = { name?: string | null; categoryId?: string | null }
-export type GroupPatch = TransactionPatch & { removeTransactionIds?: string[] }
+export type TransactionPatch = { name?: string | null; categoryId?: string | null } & Partial<TaxDetails>
+export type GroupPatch = { name?: string | null; categoryId?: string | null; removeTransactionIds?: string[] }

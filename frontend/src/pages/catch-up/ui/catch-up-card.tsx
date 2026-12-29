@@ -5,10 +5,12 @@ import { formatMoney } from '@shared/lib/format-money'
 import { TitleField } from '@shared/ui'
 import { accountLabel } from '@entities/account'
 import { formatDay } from '@shared/lib/format-date'
-import { backToFront, isInflow, isSure, titleOf, type Draft } from '../model/card'
+import { BusinessExpenseToggle, useTreasuryStore } from '@entities/treasury'
+import { backToFront, cardKind, isInflow, isSure, titleOf, type Draft } from '../model/card'
 import type { CatchUpItem } from '../model/catch-up.schema'
 import { FrontFace } from './front-face'
 import { PaybackPicker } from './payback-picker'
+import { InvoiceFace, PaymentFace } from './tax-faces'
 
 type CatchUpCardProps = {
   item: CatchUpItem
@@ -25,6 +27,8 @@ const linkClass = 'flex h-11 items-center text-sm font-medium text-muted-foregro
 export function CatchUpCard({ item, draft, categories, onChange, onConfirm }: CatchUpCardProps) {
   const amountId = useId()
   const paying = draft.choice?.kind === 'payback'
+  const kind = cardKind(item)
+  const treasury = useTreasuryStore((state) => state.treasury.data)
 
   return (
     <article aria-labelledby={amountId} className="flex flex-col gap-5 rounded-2xl border border-border-control bg-surface p-5 text-[15px] leading-5 md:p-7">
@@ -43,11 +47,26 @@ export function CatchUpCard({ item, draft, categories, onChange, onConfirm }: Ca
         {item.kind === 'group' && <GroupMembers item={item} />}
       </header>
 
-      {paying
+      {kind === 'invoice' && <InvoiceFace item={item} draft={draft} onChange={onChange} rates={treasury?.rates} />}
+      {kind === 'payment' && <PaymentFace item={item} draft={draft} onChange={onChange} treasury={treasury} />}
+      {kind === 'standard' && (paying
         ? <PaybackPicker item={item} draft={draft} onChange={onChange} onBack={() => onChange(backToFront(draft))} />
-        : <FrontFace item={item} draft={draft} categories={categories} onChange={onChange} />}
+        : <FrontFace item={item} draft={draft} categories={categories} onChange={onChange} />)}
 
-      {!paying && isSure(item, categories) && (
+      {kind === 'standard' && !isInflow(item) && (
+        <div className="-my-2 border-t border-border-control pt-2">
+          <BusinessExpenseToggle
+            amount={item.amount}
+            open={!!draft.business?.open}
+            includesVat={!!draft.business?.includesVat}
+            deductible={!!draft.business?.deductible}
+            onChange={(patch) => onChange({ business: { ...draft.business, ...patch } })}
+            rates={treasury?.rates}
+          />
+        </div>
+      )}
+
+      {kind === 'standard' && !paying && isSure(item, categories) && (
         <div className="-my-2 flex">
           <button
             type="button"

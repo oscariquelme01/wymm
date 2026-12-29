@@ -12,6 +12,7 @@ const category = (categoryId: string) => ({ kind: 'category', categoryId }) as c
 const withGuess = (base: CatchUpItem, categoryId: string | null): CatchUpItem =>
   ({ ...base, proposal: { name: null, categoryId, confidence: 'high', reasoning: '' } })
 const nap = catchUp.paybackCandidates[0]!
+const noTax = { invoice: null, taxPayment: null, business: null }
 
 describe('titleOf', () => {
   it('is the typed name, else the user’s earlier name, else the model’s', () => {
@@ -61,9 +62,45 @@ describe('primaryAction (swipe right, Enter, Confirm)', () => {
 describe('resolveBody', () => {
   it('sends the title as the name and exactly one of a category and an expense', () => {
     expect(resolveBody(item('t-coffee'), {})).toBeNull()
-    expect(resolveBody(item('t-coffee'), { choice: category('c-food_dining') })).toEqual({ name: 'Café Central', categoryId: 'c-food_dining', paybackOf: null })
+    expect(resolveBody(item('t-coffee'), { choice: category('c-food_dining') })).toEqual({ name: 'Café Central', categoryId: 'c-food_dining', paybackOf: null, ...noTax })
     expect(resolveBody(item('t-coffee'), { name: '  ', choice: category('c-food_dining') })?.name).toBeNull()
     expect(resolveBody(item('t-bizum'), { choice: { kind: 'payback' } })).toBeNull()
-    expect(resolveBody(item('t-bizum'), { name: ' Pizza ', choice: { kind: 'payback' }, payback: nap })).toEqual({ name: 'Pizza', categoryId: null, paybackOf: 't-nap' })
+    expect(resolveBody(item('t-bizum'), { name: ' Pizza ', choice: { kind: 'payback' }, payback: nap })).toEqual({ name: 'Pizza', categoryId: null, paybackOf: 't-nap', ...noTax })
+  })
+})
+
+describe('Treasury cards', () => {
+  const payments = catchUpListSchema.parse({ items: catchUp.treasuryPayments }).items
+  const aeat = payments[0]!
+
+  it('files money into Treasury as income with its taxes, in one gesture', () => {
+    const primary = primaryAction(item('t-invoice'), {}, categories)
+    expect(primary).toMatchObject({ label: 'Confirm', draft: { choice: category('c-income') } })
+    expect(resolveBody(item('t-invoice'), primary.draft!)).toEqual({
+      name: 'Invoice 020', categoryId: 'c-income', paybackOf: null,
+      invoice: { vat: 630, irpfWithheld: 450, irpfSetAside: 450 }, taxPayment: null, business: null,
+    })
+  })
+
+  it('takes typed VAT and IRPF set aside (comma decimals), and waits while one isn’t a number', () => {
+    const draft = { invoice: { vat: '600,50', irpfSetAside: '400' } }
+    expect(resolveBody(item('t-invoice'), primaryAction(item('t-invoice'), draft, categories).draft!)?.invoice).toEqual({ vat: 600.5, irpfWithheld: 450, irpfSetAside: 400 })
+    expect(primaryAction(item('t-invoice'), { invoice: { vat: 'abc' } }, categories)).toEqual({ label: 'Check the amounts', draft: null })
+  })
+
+  it('asks what money out of Treasury paid, then files it under Taxes or Transfers', () => {
+    expect(primaryAction(aeat, {}, categories)).toEqual({ label: 'Pick one', draft: null })
+    const vat = primaryAction(aeat, { payment: 'vat' }, categories).draft!
+    expect(resolveBody(aeat, vat)).toMatchObject({ categoryId: 'c-taxes', taxPayment: 'vat', invoice: null })
+    expect(resolveBody(aeat, primaryAction(aeat, { payment: 'autonomo' }, categories).draft!)).toMatchObject({ categoryId: 'c-taxes', taxPayment: null })
+    expect(resolveBody(aeat, primaryAction(aeat, { payment: 'transfer' }, categories).draft!)).toMatchObject({ categoryId: 'c-transfers', taxPayment: null })
+  })
+
+  it('sends a business expense only for other money out, with a box ticked', () => {
+    const hosting = item('t-hosting')
+    const choice = { choice: category('c-utilities') }
+    expect(resolveBody(hosting, { ...choice, business: { open: true, includesVat: true } })?.business).toEqual({ includesVat: true, deductible: false })
+    expect(resolveBody(hosting, { ...choice, business: { open: true } })?.business).toBeNull()
+    expect(resolveBody(hosting, { ...choice, business: { open: false, deductible: true } })?.business).toBeNull()
   })
 })

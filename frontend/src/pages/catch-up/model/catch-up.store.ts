@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useCatchUpCountStore } from '@entities/catch-up'
 import { useCategoriesStore } from '@entities/category'
+import { useTreasuryStore } from '@entities/treasury'
 import { errorMessage, idleRequest, type RequestState } from '@shared/api'
 import { listCatchUp } from '../api/list-catch-up'
 import { resolveCatchUpItem } from '../api/resolve-catch-up-item'
@@ -54,6 +55,8 @@ export const useCatchUpStore = create<CatchUpState>((set, get) => {
   async function send(id: string, call: () => Promise<{ left: number }>, rollback: (queue: QueueState) => QueueState) {
     try {
       await reportLeft(call())
+      // Invoices, payments and business expenses move the reserves.
+      void useTreasuryStore.getState().loadTreasury({ force: true })
     } catch (error) {
       console.error(error)
       set((state) => ({ queue: rollback(state.queue), actionError: { id, message: errorMessage(error) } }))
@@ -73,6 +76,8 @@ export const useCatchUpStore = create<CatchUpState>((set, get) => {
       const { items, queue } = get()
       if (items.status === 'loading' || (items.status === 'ready' && queuePhase(queue) !== 'done')) return
 
+      // The payment card shows the reserves: have them ready.
+      void useTreasuryStore.getState().loadTreasury()
       const mine = ++itemsRequest
       set({ items: { status: 'loading', data: items.data, error: null } })
       try {
@@ -106,7 +111,7 @@ export const useCatchUpStore = create<CatchUpState>((set, get) => {
     resolve: (draft) => {
       const id = get().queue.currentId
       const item = get().items.data?.find((entry) => entry.id === id)
-      const body = item ? resolveBody(item, draft) : null
+      const body = item ? resolveBody(item, draft, useTreasuryStore.getState().treasury.data?.rates) : null
       if (!id || !body || get().inFlight[id]) return false
       set((state) => ({
         drafts: { ...state.drafts, [id]: draft },

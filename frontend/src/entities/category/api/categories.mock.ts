@@ -23,6 +23,7 @@ export const categoriesMock = (): Category[] => (categories ??= [
   root('health_fitness', 'Health & Fitness', 'expense'),
   root('government_legal', 'Government & Legal', 'expense'),
   root('gifts', 'Gifts', 'expense'),
+  root('taxes', 'Taxes', 'expense'),
   root('income', 'Income', 'income'),
   root('savings_investments', 'Savings & Investments', 'excluded'),
   root('transfers', 'Transfers', 'excluded'),

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { businessSchema, invoiceTaxSchema, taxSchema } from '@entities/treasury'
 
 // `GET /catch-up`, `GET /catch-up/:id/payback-candidates`, `POST /catch-up/:id/resolve` and `/undo`.
 // Amounts are euros, signed: money in is positive. Dates are `YYYY-MM-DD`.
@@ -64,12 +65,18 @@ export const catchUpListSchema = z.object({
 /** Newest first, filtered by `q`. */
 export const paybackCandidateListSchema = z.array(paybackCandidateSchema)
 
-/** Exactly one of `categoryId` and `paybackOf`. */
+/** Exactly one of `categoryId` and `paybackOf`. The tax parts are `null` when they don't apply. */
 export const resolveBodySchema = z.object({
   name: z.string().nullable(),
   categoryId: z.string().nullable(),
   /** The expense this inflow pays back: groups them, and the group takes the expense's category. */
   paybackOf: z.string().nullable(),
+  /** Money into Treasury: the invoice's VAT and IRPF. */
+  invoice: invoiceTaxSchema.nullable(),
+  /** Money out of Treasury: the reserve it paid. */
+  taxPayment: taxSchema.nullable(),
+  /** Other money out: a business expense. */
+  business: businessSchema.nullable(),
 })
 
 export const queueLeftSchema = z.object({

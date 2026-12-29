@@ -3,6 +3,7 @@
 // until the page reloads. Dates follow the calendar: the design's December days in this month.
 
 import { categoriesMock, findCategory } from '@entities/category'
+import { mockFileTax, mockUnfileTax } from '@entities/treasury'
 import { HttpError } from '@shared/api'
 import type { CatchUpItem, PaybackCandidate, ResolveBody } from '../model/catch-up.schema'
 
@@ -60,7 +61,10 @@ function queueSeed(): CatchUpItem[] {
     item({ id: 'tx-corte-ingles', date: designDate(11), amount: -86.9, description: 'EL CORTE INGLES CASTELLANA MADRID ES', account: wants, proposal: guess('El Corte Inglés', 'cat-shopping', 'low', 'Department store: could be almost anything') }),
     item({ id: 'tx-amazon', date: designDate(12), amount: -34.99, description: 'COMPRA AMAZON* 2K4LM90X1, AMAZON.ES', account: wants, proposal: guess(null, null, 'low', 'Marketplace: the description doesn’t say what was bought') }),
     item({ id: 'tx-bizum-martin', date: designDate(14), amount: 20, description: 'BIZUM DE L. MARTIN CONCEPTO: Cena', account: wants }),
-    item({ id: 'tx-hetzner', date: designDate(15), amount: -42, description: 'RECIBO HETZNER ONLINE GMBH REF 88120', account: treasury, proposal: guess('Hetzner', 'cat-utilities', 'high', 'Cloud hosting provider, billed monthly') }),
+    // A business expense: paid from Needs (everything leaving Treasury is a tax, Autónomo or a transfer).
+    item({ id: 'tx-hetzner', date: designDate(15), amount: -42, description: 'RECIBO HETZNER ONLINE GMBH REF 88120', account: needs, proposal: guess('Hetzner', 'cat-utilities', 'high', 'Cloud hosting provider, billed monthly') }),
+    item({ id: 'tx-aeat', date: designDate(18), amount: -1260, description: 'PAGO IMPUESTOS AEAT NRC 30324417', account: treasury, proposal: guess('AEAT', 'cat-taxes', 'high', 'Payment to the Spanish tax agency') }),
+    item({ id: 'tx-tgss-dec', date: designDate(19), amount: -330.75, description: 'RECIBO TGSS. COTIZACION 012 R.E.AUTONOMOS', account: treasury, proposal: guess('Social security', 'cat-taxes', 'high', 'Monthly self-employed contribution') }),
     item({ id: 'tx-invoice', date: designDate(22), amount: 3180, description: 'TRANSFERENCIA RECIBIDA // FRA 2026-014', account: treasury, proposal: guess('Invoice FRA 2026-014', 'cat-income', 'high', 'Transfer quoting an invoice number') }),
   ]
 }
@@ -119,6 +123,16 @@ export function mockResolve(id: string, body: ResolveBody): number {
     payback = { candidate, before }
   }
 
+  // What it means for the reserves (an invoice, a tax payment, a business expense, Autónomo).
+  const autonomo = target.account.role === 'treasury' && target.amount < 0 && body.categoryId === 'cat-taxes' && !body.taxPayment
+  if (body.invoice || body.taxPayment || body.business || autonomo) {
+    mockFileTax(
+      { id, date: target.date, amount: target.amount, label: body.name ?? target.description },
+      { invoice: body.invoice, taxPayment: body.taxPayment, business: body.business },
+      autonomo,
+    )
+  }
+
   queue.splice(index, 1)
   resolved.set(id, { item: target, payback })
   return queue.length
@@ -129,6 +143,7 @@ export function mockUndo(id: string): number {
   const resolution = resolved.get(id)
   if (!resolution) throw new HttpError(404, 'That isn’t reviewed, so there’s nothing to undo.')
   if (resolution.payback) Object.assign(resolution.payback.candidate, resolution.payback.before)
+  mockUnfileTax(id)
   resolved.delete(id)
 
   // Back in its place.

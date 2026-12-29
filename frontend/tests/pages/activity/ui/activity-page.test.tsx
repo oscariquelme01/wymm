@@ -253,6 +253,36 @@ describe('ActivityPage', () => {
     await waitFor(() => expect(screen.getAllByRole('status', { name: 'Location' }).at(-1)).toHaveTextContent('/activity/t-salary-out'))
   })
 
+  it('changes an invoice’s VAT and IRPF set aside, and marks money out as a business expense', async () => {
+    const user = userEvent.setup()
+    const calls = recordEdits()
+    renderAt('/activity/t-invoice')
+    const taxes = await screen.findByRole('region', { name: 'Taxes' })
+    expect(within(taxes).getByText('Earned €14,150.94 · VAT €2,971.70 (not yours) · IRPF €4,245.28 (€2,122.64 withheld + €2,122.64 set aside)')).toBeInTheDocument()
+    await user.click(within(taxes).getByRole('button', { name: 'Change' }))
+    const setAside = within(taxes).getByLabelText('IRPF set aside')
+    await user.clear(setAside)
+    await user.type(setAside, '2000,5')
+    await user.click(within(taxes).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls).toEqual([{
+      method: 'PATCH', path: '/transactions/t-invoice', body: { invoice: { vat: 2971.7, irpfWithheld: 2122.64, irpfSetAside: 2000.5 } },
+    }]))
+
+    renderAt('/activity/t-coffee')
+    const coffee = (await screen.findAllByRole('region', { name: 'Taxes' })).at(-1)!
+    await user.click(within(coffee).getByLabelText('Business expense'))
+    expect(calls).toHaveLength(1)
+    await user.click(within(coffee).getByLabelText('Includes VAT'))
+    await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'PATCH', path: '/transactions/t-coffee', body: { business: { includesVat: true, deductible: false } } }))
+  })
+
+  it('says which reserve a tax payment came from', async () => {
+    const paid = { ...fixtures.decemberActivity[1]!, id: 't-aeat', amount: -1260, categoryId: 'c-taxes', tax: { invoice: null, taxPayment: 'irpf', business: null } }
+    recordEdits({ current: [paid] })
+    renderAt('/activity/t-aeat')
+    expect(await screen.findByText('Paid from the IRPF reserve.')).toBeInTheDocument()
+  })
+
   it('shows the API’s message when an edit fails', async () => {
     const user = userEvent.setup()
     server.use(http.patch(api('/transactions/:id'), () => HttpResponse.json({ message: 'That category is archived.' }, { status: 400 })))

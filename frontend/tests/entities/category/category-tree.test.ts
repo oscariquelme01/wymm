@@ -23,7 +23,7 @@ describe('category tree', () => {
     const names = treeOrder(categories).map((category) => category.name)
     expect(names.slice(0, 2)).toEqual(['Food & Dining', 'Groceries'])
     expect(names.indexOf('Fines')).toBe(names.indexOf('Government & Legal') + 1)
-    expect(names.slice(-2)).toEqual(['Transfers', 'Lending'])
+    expect(names.slice(-3)).toEqual(['Transfers', 'Lending', 'Taxes'])
   })
 })
 
@@ -33,7 +33,7 @@ describe('visibleTreeRows', () => {
     visibleTreeRows(categories, { selectable, expanded: new Set(expanded), query }).map((row) => `${'  '.repeat(row.depth)}${row.category.name}`)
 
   it('shows the selectable roots, and the children of open ones', () => {
-    expect(names([])).toEqual(['Food & Dining', 'Transportation', 'Housing', 'Utilities & Services', 'Government & Legal', 'Savings & Investments', 'Transfers'])
+    expect(names([])).toEqual(['Food & Dining', 'Transportation', 'Housing', 'Utilities & Services', 'Government & Legal', 'Savings & Investments', 'Transfers', 'Taxes'])
     expect(names(['c-food_dining']).slice(0, 3)).toEqual(['Food & Dining', '  Groceries', 'Transportation'])
   })
 

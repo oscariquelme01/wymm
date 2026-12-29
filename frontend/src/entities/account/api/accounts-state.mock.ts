@@ -1,6 +1,7 @@
 // The accounts behind every account mock (`npm run dev:mock`): one in-memory list, so a role
 // changed in Accounts shows on Home, and a bank "connected" in mock mode appears everywhere.
 
+import { mockReserves } from '@entities/treasury/@x/account'
 import { HttpError } from '@shared/api'
 import type { Account, AccountRole } from '../model/account.schema'
 import type { Bank } from '../model/bank.schema'
@@ -20,6 +21,15 @@ function state(): Account[] {
 
 export const mockAccounts = (): Account[] => state()
 
+/** As `GET /accounts` answers: the Treasury account's `available` is its balance minus the reserves. */
+export function mockAccountsWithAvailable(): Account[] {
+  const reserves = mockReserves()
+  return state().map((account) => ({
+    ...account,
+    available: account.role === 'treasury' ? Math.round((account.balance - reserves.vat - reserves.irpf) * 100) / 100 : null,
+  }))
+}
+
 /** Like the API: only one Treasury account, so taking that role from another is a 409. */
 export function mockSetRole(id: string, role: AccountRole | null): Account {
   const account = state().find((entry) => entry.id === id)
@@ -27,7 +37,6 @@ export function mockSetRole(id: string, role: AccountRole | null): Account {
   const holder = role === 'treasury' && state().find((entry) => entry.role === 'treasury' && entry.id !== id)
   if (holder) throw new HttpError(409, `${holder.institution} is already the treasury account: change its role first`)
   account.role = role
-  account.available = role === 'treasury' ? account.balance : null
   return account
 }
 

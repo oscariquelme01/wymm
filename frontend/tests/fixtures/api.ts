@@ -29,6 +29,7 @@ export const categories = [
   root('income', 'Income', 'income'),
   root('savings_investments', 'Savings & Investments', 'excluded'),
   root('transfers', 'Transfers', 'excluded'),
+  root('taxes', 'Taxes', 'expense'),
   child('c-groceries', 'Groceries', 'food_dining', 'expense'),
   child('c-fines', 'Fines', 'government_legal', 'expense'),
   child('c-lending', 'Lending', 'transfers', 'excluded'),

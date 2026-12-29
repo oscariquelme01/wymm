@@ -4,6 +4,7 @@
 // "Add category" opens the same card); a few in the month before.
 
 import { categoriesMock, findCategory } from '@entities/category'
+import { mockFileTax, mockTaxOf } from '@entities/treasury'
 import { HttpError } from '@shared/api'
 import type { ActivityItem, GroupPatch, TransactionPatch } from '../model/activity.schema'
 import type { ActivityQuery } from '../model/filters'
@@ -23,7 +24,7 @@ const treasury = { id: 'acc-treasury', institution: 'Sabadell', role: 'treasury'
 const needs = { id: 'acc-needs', institution: 'BBVA', role: 'needs' } as const
 const wants = { id: 'acc-wants', institution: 'Santander', role: 'wants' } as const
 
-type Transaction = Omit<ActivityItem, 'kind' | 'members'> & { groupId: string | null }
+type Transaction = Omit<ActivityItem, 'kind' | 'members' | 'tax'> & { groupId: string | null }
 type Group = { id: string; name: string | null; categoryId: string | null; mainId: string }
 
 const tx = (id: string, date: string, amount: number, description: string, account: Transaction['account'], categoryId: string | null, name: string | null = null, groupId: string | null = null): Transaction =>
@@ -45,7 +46,9 @@ function seed(): { transactions: Transaction[]; groups: Group[] } {
       tx('tx-corte-ingles', d(11), -86.9, 'EL CORTE INGLES CASTELLANA MADRID ES', wants, null),
       tx('tx-amazon', d(12), -34.99, 'COMPRA AMAZON* 2K4LM90X1, AMAZON.ES', wants, null),
       tx('tx-bizum-martin', d(14), 20, 'BIZUM DE L. MARTIN CONCEPTO: Cena', wants, null),
-      tx('tx-hetzner', d(15), -42, 'RECIBO HETZNER ONLINE GMBH REF 88120', treasury, null),
+      tx('tx-hetzner', d(15), -42, 'RECIBO HETZNER ONLINE GMBH REF 88120', needs, null),
+      tx('tx-aeat', d(18), -1260, 'PAGO IMPUESTOS AEAT NRC 30324417', treasury, null),
+      tx('tx-tgss-dec', d(19), -330.75, 'RECIBO TGSS. COTIZACION 012 R.E.AUTONOMOS', treasury, null),
       tx('tx-invoice', d(22), 3180, 'TRANSFERENCIA RECIBIDA // FRA 2026-014', treasury, null),
       // Reviewed.
       tx('tx-take-a-break', d(22), -6.8, 'PAGO MOVIL EN 930 TAKE A BREA, MADRID ES', wants, 'cat-food_dining', '930 Take a Break'),
@@ -61,13 +64,14 @@ function seed(): { transactions: Transaction[]; groups: Group[] } {
       tx('tx-nap-bizum', d(6), 13.1, 'BIZUM DE M. RUIZ CONCEPTO: Pizza', wants, null, 'Bizum received', 'grp-nap'),
       tx('tx-client-invoice', d(4), 15000, 'TRANSFERENCIA RECIBIDA // FRA 2026-013', treasury, 'cat-income', 'Client invoice'),
       tx('tx-jesus', d(3), -13, 'BIZUM A FAVOR DE JESUS CONCEPTO: Sin concepto', wants, 'cat-entertainment', 'Bizum to Jesús'),
-      tx('tx-tgss', d(1), -330.75, 'RECIBO TGSS. COTIZACION 005 R.E.AUTONOMOS', treasury, 'cat-government_legal', 'Social security'),
       tx('tx-salary-out', d(1), -1200, 'TRANSFERENCIA EMITIDA // SALARIO NEEDS', treasury, 'cat-transfers', null, 'grp-salary'),
       tx('tx-salary-in', d(1), 1200, 'TRANSFERENCIA RECIBIDA // SALARIO NEEDS', needs, 'cat-transfers', null, 'grp-salary'),
       // The month before.
       tx('tx-prev-invoice', prev(4), 3180, 'TRANSFERENCIA RECIBIDA // FRA 2026-012', treasury, 'cat-income', 'Client invoice'),
       tx('tx-prev-mercadona', prev(9), -55.1, 'PAGO CON TARJETA // MERCADONA COSLADA ES', needs, 'cat-food_dining', 'Mercadona'),
-      tx('tx-prev-hetzner', prev(15), -42, 'RECIBO HETZNER ONLINE GMBH REF 87311', treasury, 'cat-utilities', 'Hetzner'),
+      tx('tx-prev-tgss', prev(1), -330.75, 'RECIBO TGSS. COTIZACION 011 R.E.AUTONOMOS', treasury, 'cat-taxes', 'Social security'),
+      tx('tx-prev-coworking', prev(5), -242, 'PAGO COWORKING IMPACT HUB MADRID', needs, 'cat-utilities', 'Coworking'),
+      tx('tx-prev-hetzner', prev(15), -42, 'RECIBO HETZNER ONLINE GMBH REF 87311', needs, 'cat-utilities', 'Hetzner'),
       tx('tx-prev-renfe', prev(17), -18.4, 'RENFE VIAJEROS MADRID ES, TARJ. *7908', needs, 'cat-transportation', 'Renfe'),
       tx('tx-prev-netflix', prev(20), -12.99, 'COMPRA NETFLIX.COM, AMSTERDAM', wants, null),
     ],
@@ -96,6 +100,7 @@ function groupItem(group: Group, members: Transaction[]): ActivityItem {
     name: group.name,
     categoryId: group.categoryId,
     account: main.account,
+    tax: null,
     members: [...members]
       .sort((a, b) => a.date.localeCompare(b.date))
       .map(({ id, date, amount, description, name, account }) => ({ id, date, amount, description, name, account })),
@@ -106,7 +111,8 @@ function allItems(): ActivityItem[] {
   const { transactions, groups } = mockState()
   const items: ActivityItem[] = transactions
     .filter((transaction) => transaction.groupId === null)
-    .map(({ id, date, amount, description, name, categoryId, account }) => ({ id, kind: 'transaction' as const, date, amount, description, name, categoryId, account, members: [] }))
+    .map(({ id, date, amount, description, name, categoryId, account }) =>
+      ({ id, kind: 'transaction' as const, date, amount, description, name, categoryId, account, members: [], tax: mockTaxOf(id) }))
   for (const group of groups) items.push(groupItem(group, transactions.filter((transaction) => transaction.groupId === group.id)))
   return items
 }
@@ -139,6 +145,17 @@ export function mockPatchTransaction(id: string, patch: TransactionPatch): void 
   checkCategory(patch.categoryId)
   if (patch.name !== undefined) transaction.name = patch.name
   if (patch.categoryId !== undefined) transaction.categoryId = patch.categoryId
+  if (patch.invoice !== undefined || patch.taxPayment !== undefined || patch.business !== undefined) {
+    const before = mockTaxOf(id) ?? { invoice: null, taxPayment: null, business: null }
+    mockFileTax(
+      { id, date: transaction.date, amount: transaction.amount, label: transaction.name ?? transaction.description },
+      {
+        invoice: patch.invoice !== undefined ? patch.invoice : before.invoice,
+        taxPayment: patch.taxPayment !== undefined ? patch.taxPayment : before.taxPayment,
+        business: patch.business !== undefined ? patch.business : before.business,
+      },
+    )
+  }
 }
 
 export function mockPatchGroup(id: string, patch: GroupPatch): void {

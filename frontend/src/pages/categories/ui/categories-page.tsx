@@ -44,7 +44,9 @@ export function CategoriesPage() {
     <main className="flex flex-col pb-8 xl:min-h-full">
       <header className="flex flex-col gap-1 px-5 pt-[22px] pb-4 md:px-8 md:pt-7 xl:min-h-[52px] xl:flex-row xl:flex-wrap xl:items-center xl:justify-between xl:gap-3 xl:border-b xl:border-border xl:px-5 xl:py-2">
         <h1 className="m-0 text-[17px] leading-[22px] font-semibold md:text-[22px] md:leading-7 xl:text-[15px] xl:leading-5">Categories</h1>
-        <span className="text-[13px] text-muted-foreground">The 12 main categories are fixed. Add your own underneath them.</span>
+        <span className="text-[13px] text-muted-foreground">
+          The {categories ? categories.filter((category) => category.parentId === null).length : 'main'}{categories ? ' main' : ''} categories are fixed. Add your own underneath them.
+        </span>
       </header>
 
       {request.status === 'error' && !categories && (

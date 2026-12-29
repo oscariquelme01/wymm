@@ -35,7 +35,8 @@ function recordCommands() {
 
 const card = () => screen.getByRole('article')
 const showsCard = (amount: string) => screen.findByRole('heading', { level: 2, name: amount })
-const category = (categoryId: string, name: string | null = null) => ({ name, categoryId, paybackOf: null })
+const noTax = { invoice: null, taxPayment: null, business: null }
+const category = (categoryId: string, name: string | null = null, tax: object = {}) => ({ name, categoryId, paybackOf: null, ...noTax, ...tax })
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const blur = () => (document.activeElement as HTMLElement | null)?.blur()
 
@@ -207,7 +208,7 @@ describe('CatchUpPage', () => {
     expect(within(card()).getByText('Now costs you')).toBeInTheDocument()
     expect(within(card()).getByText('€13.10')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
-    await waitFor(() => expect(resolved).toEqual([{ id: 't-bizum', body: { name: null, categoryId: null, paybackOf: 't-nap' } }]))
+    await waitFor(() => expect(resolved).toEqual([{ id: 't-bizum', body: { name: null, categoryId: null, paybackOf: 't-nap', ...noTax } }]))
   })
 
   it('goes back from the expense picker to the categories', async () => {
@@ -276,6 +277,66 @@ describe('CatchUpPage', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent('That category is archived.')
     expect(screen.getByRole('heading', { level: 2, name: '−€4.50' })).toBeInTheDocument()
+  })
+
+  it('files money into Treasury as an invoice in one gesture, VAT and IRPF changeable', async () => {
+    const user = userEvent.setup()
+    const { resolved } = recordCommands()
+    renderPage('/catch-up?item=t-invoice')
+    await showsCard('+€3,180.00')
+    expect(within(card()).getByText('Earned €3,000.00 · VAT €630.00 (not yours) · IRPF €900.00 (€450.00 withheld + €450.00 set aside)')).toBeInTheDocument()
+    expect(within(card()).getByText('€2,100.00')).toBeInTheDocument()
+
+    await user.click(within(card()).getByRole('button', { name: 'Change' }))
+    const vat = within(card()).getByLabelText('VAT')
+    await user.clear(vat)
+    await user.type(vat, '600,50')
+    expect(within(card()).getByText('€2,129.50')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(resolved).toEqual([{
+      id: 't-invoice', body: category('c-income', 'Invoice 020', { invoice: { vat: 600.5, irpfWithheld: 450, irpfSetAside: 450 } }),
+    }]))
+  })
+
+  it('asks what money out of Treasury paid: a tax from its reserve, Autónomo, or a transfer', async () => {
+    const user = userEvent.setup()
+    const { resolved, undone } = recordCommands()
+    server.use(http.get(api('/catch-up'), () => HttpResponse.json({ items: catchUp.treasuryPayments })))
+    renderPage()
+    await showsCard('−€1,260.00')
+    expect(await within(card()).findByRole('button', { name: /^VAT Reserve €1,000.00/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pick one' })).toBeDisabled()
+    await user.click(within(card()).getByRole('button', { name: /^VAT/ }))
+    expect(within(card()).getByText('The VAT reserve is short by €260.00.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await showsCard('−€330.75')
+    await user.click(within(card()).getByRole('button', { name: /^Autónomo/ }))
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await showsCard('−€500.00')
+    await user.click(within(card()).getByRole('button', { name: /^Transfer/ }))
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(resolved.map((call) => [call.id, (call.body as { categoryId: string }).categoryId, (call.body as { taxPayment: string }).taxPayment])).toEqual([
+      ['t-aeat', 'c-taxes', 'vat'], ['t-tgss', 'c-taxes', null], ['t-to-needs', 'c-transfers', null],
+    ]))
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await showsCard('−€500.00')
+    await waitFor(() => expect(undone).toEqual(['t-to-needs']))
+  })
+
+  it('marks other money out as a business expense', async () => {
+    const user = userEvent.setup()
+    const { resolved } = recordCommands()
+    renderPage('/catch-up?item=t-hosting')
+    await showsCard('−€42.00')
+    await user.click(within(card()).getByLabelText('Business expense'))
+    await user.click(within(card()).getByLabelText('Includes VAT'))
+    await user.click(within(card()).getByLabelText('Deductible'))
+    expect(within(card()).getByText('VAT reserve −€7.29 · IRPF reserve −€10.41')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(resolved).toEqual([{
+      id: 't-hosting', body: category('c-utilities', 'Hosting SL', { business: { includesVat: true, deductible: true } }),
+    }]))
   })
 
   it('offers to retry when the queue fails to load', async () => {

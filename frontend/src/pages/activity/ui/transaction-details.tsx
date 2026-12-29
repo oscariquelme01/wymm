@@ -8,6 +8,7 @@ import { TitleField } from '@shared/ui'
 import { displayName } from '../model/activity'
 import type { ActivityItem } from '../model/activity.schema'
 import { useActivityStore } from '../model/activity.store'
+import { TaxSection } from './tax-section'
 
 type TransactionDetailsProps = {
   item: ActivityItem
@@ -118,6 +119,8 @@ export function TransactionDetails({ item, categories, variant, onClose, onShow 
           <span className="text-right">{accountLabel(item.account)}</span>
         </div>
       </section>
+
+      <TaxSection item={item} />
 
       {item.kind === 'group' && (
         <section aria-labelledby={`${item.id}-linked`} className="flex flex-col">

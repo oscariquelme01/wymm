@@ -19,7 +19,8 @@ export function HomePage() {
   const loadCategories = useCategoriesStore((state) => state.loadCategories)
 
   useEffect(() => {
-    void loadAccounts()
+    // Fresh each visit: Catch up and Treasury move the Treasury account's "available".
+    void loadAccounts({ force: true })
     void loadCatchUpCount()
     void loadCategories()
   }, [loadAccounts, loadCatchUpCount, loadCategories])

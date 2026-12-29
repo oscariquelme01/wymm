@@ -18,6 +18,9 @@ import { EntityNotFoundException } from 'src/common/exceptions/domain-exceptions
 import { addDays } from 'src/transactions/domain/reconciliation/dates'
 import { ReconcilePlan } from 'src/transactions/domain/reconciliation/reconcile'
 import { SuggestTransactionsUseCase } from 'src/catch-up/application/suggest-transactions.use-case'
+import { CatchUpService } from 'src/catch-up/application/catch-up.service'
+import { PushService } from 'src/push/application/push.service'
+import { catchUpNotification } from 'src/push/domain/push'
 
 /**
  * Every sync (cron, manual, first one after connecting a bank) fetches a window
@@ -96,7 +99,9 @@ export default class SyncAccountsUseCase {
     private readonly bankingProvider: IBankingProvider,
     @Inject(ACCOUNTS_REPOSITORY)
     private readonly accountsRepository: AccountsRepository,
-    private readonly suggestTransactionsUseCase: SuggestTransactionsUseCase
+    private readonly suggestTransactionsUseCase: SuggestTransactionsUseCase,
+    private readonly catchUp: CatchUpService,
+    private readonly push: PushService
   ) {}
 
   async execute(options: SyncOptions = {}): Promise<SyncResult> {
@@ -141,7 +146,22 @@ export default class SyncAccountsUseCase {
       }
     }
 
+    if (!options.dryRun && result.newTransactions > 0) {
+      await this.notifyCatchUp()
+    }
     return result
+  }
+
+  /** New rows arrived: tell the user what's waiting. Never fails the sync. */
+  private async notifyCatchUp() {
+    try {
+      const { count } = await this.catchUp.count()
+      if (count > 0) await this.push.sendToAll(catchUpNotification(count))
+    } catch (e) {
+      this.logger.warn(
+        `Catch-up notification failed: ${e instanceof Error ? e.message : String(e)}`
+      )
+    }
   }
 
   private async findAccount(accountId: string): Promise<Account> {

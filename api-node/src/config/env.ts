@@ -46,6 +46,12 @@ export const env = {
     redirectURL: requireEnv('ENABLE_BANKING_REDIRECT_URL'),
     privateKeyPem: readEnableBankingPrivateKey(),
   },
+  /** Optional (all three): without them, web push is disabled. */
+  push: {
+    vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null,
+    vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || null,
+    vapidSubject: process.env.VAPID_SUBJECT || null,
+  },
   /** Optional: without a key, transaction suggestions are skipped. */
   anthropic: {
     apiKey: process.env.ANTHROPIC_API_KEY || null,

@@ -32,6 +32,6 @@ import { SuggestTransactionsUseCase } from './application/suggest-transactions.u
     },
     { provide: TRANSACTION_SUGGESTER, useClass: AnthropicTransactionSuggester },
   ],
-  exports: [SuggestTransactionsUseCase],
+  exports: [SuggestTransactionsUseCase, CatchUpService],
 })
 export class CatchUpModule {}

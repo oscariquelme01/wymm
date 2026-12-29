@@ -46,6 +46,9 @@ export class Initial1796812125477 implements MigrationInterface {
       `CREATE TABLE "sessions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "expiresAt" TIMESTAMP NOT NULL, "sessionId" character varying NOT NULL, CONSTRAINT "PK_3238ef96f18b355b671619111bc" PRIMARY KEY ("id"))`
     )
     await queryRunner.query(
+      `CREATE TABLE "pushSubscriptions" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, "version" integer, "endpoint" character varying NOT NULL, "p256dh" character varying NOT NULL, "auth" character varying NOT NULL, CONSTRAINT "UQ_1f2ca6cb6b48861fb1486662bea" UNIQUE ("endpoint"), CONSTRAINT "PK_0d58ff8de9886a7e860869f010d" PRIMARY KEY ("id"))`
+    )
+    await queryRunner.query(
       `CREATE TYPE "public"."categories_kind_enum" AS ENUM('expense', 'income', 'excluded')`
     )
     await queryRunner.query(
@@ -149,6 +152,7 @@ export class Initial1796812125477 implements MigrationInterface {
     )
     await queryRunner.query(`DROP TABLE "categories"`)
     await queryRunner.query(`DROP TYPE "public"."categories_kind_enum"`)
+    await queryRunner.query(`DROP TABLE "pushSubscriptions"`)
     await queryRunner.query(`DROP TABLE "sessions"`)
     await queryRunner.query(
       `DROP INDEX "public"."IDX_taxEntries_transactionId"`

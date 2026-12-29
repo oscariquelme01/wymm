@@ -13,6 +13,8 @@ import { TransactionGroupsService } from 'src/transactions/application/transacti
 import { TypeOrmUnitOfWork } from 'src/db/infrastructure/typeorm-unit-of-work'
 import SyncAccountsUseCase, { syncWindowStart } from './sync-accounts.use-case'
 import { SuggestTransactionsUseCase } from 'src/catch-up/application/suggest-transactions.use-case'
+import { CatchUpService } from 'src/catch-up/application/catch-up.service'
+import { PushService } from 'src/push/application/push.service'
 
 class FakeBank implements Partial<IBankingProvider> {
   calls: Array<{
@@ -51,6 +53,8 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
   let ctx: TestContext
   let bank: FakeBank
   let suggest: { execute: jest.Mock }
+  let catchUp: { count: jest.Mock }
+  let push: { sendToAll: jest.Mock }
   let useCase: SyncAccountsUseCase
 
   beforeAll(async () => {
@@ -65,6 +69,8 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
     await ctx.clean()
     bank = new FakeBank()
     suggest = { execute: jest.fn().mockResolvedValue(0) }
+    catchUp = { count: jest.fn().mockResolvedValue({ count: 0 }) }
+    push = { sendToAll: jest.fn().mockResolvedValue(undefined) }
     const categories = new TypeORMCategoriesRepository(ctx.dataSource)
     useCase = new SyncAccountsUseCase(
       new ReconcileAccountTransactionsUseCase(ctx.transactions, ctx.groups),
@@ -82,7 +88,9 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
       new TypeOrmTransactionManager(ctx.dataSource),
       bank as unknown as IBankingProvider,
       ctx.accounts,
-      suggest as unknown as SuggestTransactionsUseCase
+      suggest as unknown as SuggestTransactionsUseCase,
+      catchUp as unknown as CatchUpService,
+      push as unknown as PushService
     )
   })
 
@@ -115,6 +123,44 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
     expect(suggest.execute).toHaveBeenCalledTimes(1) // nothing new: not asked
   })
 
+  it('notifies what is waiting, once per sync, only after new rows arrive', async () => {
+    await ctx.seedAccount({ externalId: 'eb-1' })
+    await ctx.seedAccount({ externalId: 'eb-2' })
+    bank.feeds.set('eb-1', [tx()])
+    bank.feeds.set('eb-2', [tx({ entryReference: 'R2' })])
+    catchUp.count.mockResolvedValue({ count: 2 })
+
+    await useCase.execute()
+    expect(push.sendToAll).toHaveBeenCalledTimes(1)
+    expect(push.sendToAll).toHaveBeenCalledWith({
+      title: 'WIMM',
+      body: '2 to catch up',
+      url: '/catch-up',
+    })
+    // After the suggestions step.
+    expect(suggest.execute.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      push.sendToAll.mock.invocationCallOrder[0]
+    )
+
+    await useCase.execute() // nothing new
+    expect(push.sendToAll).toHaveBeenCalledTimes(1)
+
+    bank.feeds.set('eb-1', [tx(), tx({ entryReference: 'R3' })])
+    catchUp.count.mockResolvedValue({ count: 0 }) // new, but nothing waiting
+    await useCase.execute()
+    expect(push.sendToAll).toHaveBeenCalledTimes(1)
+
+    bank.feeds.set('eb-1', [
+      tx(),
+      tx({ entryReference: 'R3' }),
+      tx({ entryReference: 'R4' }),
+    ])
+    catchUp.count.mockRejectedValue(new Error('db down')) // never fails the sync
+    await expect(useCase.execute()).resolves.toMatchObject({
+      newTransactions: 1,
+    })
+  })
+
   it('dry run reports the plan but writes nothing', async () => {
     const account = await ctx.seedAccount({ externalId: 'eb-1' })
     bank.feeds.set('eb-1', [tx(), tx({ entryReference: 'R2', amount: 5 })])
@@ -125,6 +171,7 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
 
     expect(await ctx.transactions.count()).toBe(0)
     expect(suggest.execute).not.toHaveBeenCalled()
+    expect(push.sendToAll).not.toHaveBeenCalled()
     expect(
       Number((await ctx.accounts.findOneBy({ id: account.id }))!.balance)
     ).toBe(1000) // seeded value: balances are not synced on dry runs

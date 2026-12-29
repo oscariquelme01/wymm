@@ -66,7 +66,7 @@ export class TestContext {
   async clean(): Promise<void> {
     // TRUNCATE with CASCADE handles FK ordering for us
     await this._dataSource.query(
-      `TRUNCATE "taxEntries", "transactionSuggestions", "transactionsCategorization", "transactionGroups", "transactions", "accounts", "sessions" CASCADE`
+      `TRUNCATE "pushSubscriptions", "taxEntries", "transactionSuggestions", "transactionsCategorization", "transactionGroups", "transactions", "accounts", "sessions" CASCADE`
     )
     // The static roots come from the migration and stay; user categories go.
     await this._dataSource.query(

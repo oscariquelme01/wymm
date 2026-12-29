@@ -17,6 +17,7 @@ import { UpdateAccountUseCase } from './application/update-account.use-case'
 import { DetectTransferUseCase } from './application/detect-transfer.use-case'
 import { CategoriesModule } from 'src/categories/categories.module'
 import { CatchUpModule } from 'src/catch-up/catch-up.module'
+import { PushModule } from 'src/push/push.module'
 
 @Module({
   controllers: [AccountsController],
@@ -27,6 +28,7 @@ import { CatchUpModule } from 'src/catch-up/catch-up.module'
     DbModule,
     CategoriesModule,
     CatchUpModule,
+    PushModule,
   ],
   providers: [
     SyncAccountsUseCase,

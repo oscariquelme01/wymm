@@ -13,6 +13,7 @@ import { CategoriesModule } from './categories/categories.module'
 import { CatchUpModule } from './catch-up/catch-up.module'
 import { ActivityModule } from './activity/activity.module'
 import { TreasuryModule } from './treasury/treasury.module'
+import { PushModule } from './push/push.module'
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { TreasuryModule } from './treasury/treasury.module'
     CatchUpModule,
     ActivityModule,
     TreasuryModule,
+    PushModule,
   ],
 })
 export class AppModule {}

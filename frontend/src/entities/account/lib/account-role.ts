@@ -1,4 +1,4 @@
-import type { Account, AccountRole } from './account.schema'
+import type { Account, AccountRole } from '../model/account.schema'
 
 export const accountRoleLabels: Record<AccountRole, string> = {
   treasury: 'Treasury',
@@ -23,4 +23,9 @@ export function accountTitle(account: Account): string {
 
 export function totalBalance(accounts: readonly Account[]): number {
   return Math.round(accounts.reduce((sum, account) => sum + account.balance * 100, 0)) / 100
+}
+
+/** `Treasury · Sabadell`; just the bank until the account has a role. */
+export function accountLabel(account: { institution: string; role: AccountRole | null }): string {
+  return account.role ? `${accountRoleLabels[account.role]} · ${account.institution}` : account.institution
 }

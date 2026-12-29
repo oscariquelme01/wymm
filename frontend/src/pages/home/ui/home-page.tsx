@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
+import { useAccountsStore } from '@entities/account'
 import { useCatchUpCountStore } from '@entities/catch-up'
 import { useCategoriesStore } from '@entities/category'
-import { useAccountsStore } from '../model/accounts.store'
 import { useHomeStore } from '../model/home.store'
 import { AccountsOverview } from './accounts-overview'
 import { CashFlow } from './cash-flow-chart'

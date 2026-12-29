@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { env } from '@shared/config'
 import * as fixtures from '../fixtures/api'
+import * as activity from '../fixtures/activity'
 import * as catchUp from '../fixtures/catch-up'
 
 // The API as the app sees it in a test. Override per test with `server.use(...)`.
@@ -22,5 +23,14 @@ export const handlers = [
     return HttpResponse.json(catchUp.paybackCandidates.filter((candidate) => candidate.name.toLowerCase().includes(q)))
   }),
   http.post(api('/catch-up/:id/resolve'), () => HttpResponse.json({ left: catchUp.catchUpItems.length - 1 })),
+  http.get(api('/activity'), ({ request }) =>
+    HttpResponse.json({ items: activity.answerActivity(activity.decemberActivity, new URL(request.url).searchParams) })),
+  http.get(api('/activity/:id'), ({ params }) => {
+    const item = activity.decemberActivity.find((entry) => entry.id === params.id)
+    return item ? HttpResponse.json(item) : HttpResponse.json({ message: 'That transaction can’t be found.' }, { status: 404 })
+  }),
+  http.patch(api('/transactions/:id'), () => new HttpResponse(null, { status: 200 })),
+  http.patch(api('/groups/:id'), () => new HttpResponse(null, { status: 200 })),
+  http.delete(api('/groups/:id'), () => new HttpResponse(null, { status: 204 })),
   http.post(api('/catch-up/:id/undo'), () => HttpResponse.json({ left: catchUp.catchUpItems.length })),
 ]

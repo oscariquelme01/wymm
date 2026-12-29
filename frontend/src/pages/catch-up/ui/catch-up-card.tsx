@@ -2,11 +2,12 @@ import { useId } from 'react'
 import type { Category } from '@entities/category'
 import { cn } from '@shared/lib/cn'
 import { formatMoney } from '@shared/lib/format-money'
-import { accountLabel, formatDay } from '../lib/format'
+import { TitleField } from '@shared/ui'
+import { accountLabel } from '@entities/account'
+import { formatDay } from '@shared/lib/format-date'
 import { backToFront, isInflow, isSure, titleOf, type Draft } from '../model/card'
 import type { CatchUpItem } from '../model/catch-up.schema'
 import { FrontFace } from './front-face'
-import { TitleField } from './title-field'
 import { PaybackPicker } from './payback-picker'
 
 type CatchUpCardProps = {
@@ -29,7 +30,7 @@ export function CatchUpCard({ item, draft, categories, onChange, onConfirm }: Ca
     <article aria-labelledby={amountId} className="flex flex-col gap-5 rounded-2xl border border-border-control bg-surface p-5 text-[15px] leading-5 md:p-7">
       <header className="flex flex-col gap-1.5">
         <div className="flex items-start gap-3">
-          <TitleField value={titleOf(item, draft)} onChange={(name) => onChange({ name })} onConfirm={onConfirm} />
+          <TitleField value={titleOf(item, draft)} onChange={(name) => onChange({ name })} onEnter={onConfirm} />
           <h2
             id={amountId}
             className={cn('m-0 flex-none text-[22px] leading-8 font-semibold tracking-[-0.02em] md:text-[28px] md:leading-10', isInflow(item) && 'text-positive')}

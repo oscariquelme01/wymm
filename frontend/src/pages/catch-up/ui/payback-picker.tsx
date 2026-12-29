@@ -1,6 +1,6 @@
 import { formatMoney } from '@shared/lib/format-money'
 import { BackIcon, LoadError, SearchIcon, Skeleton } from '@shared/ui'
-import { formatDay } from '../lib/format'
+import { formatDay } from '@shared/lib/format-date'
 import type { Draft } from '../model/card'
 import type { CatchUpItem, PaybackCandidate } from '../model/catch-up.schema'
 import { usePaybackCandidates } from '../model/use-payback-candidates'

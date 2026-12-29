@@ -2,5 +2,7 @@ export { ArrowRightIcon, BackIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon,
 export { LoadError } from './load-error'
 export { chipClassName } from './chip'
 export { Menu, type MenuOption } from './menu'
+export { Popover } from './popover'
 export { SegmentedControl } from './segmented-control'
 export { Skeleton } from './skeleton'
+export { TitleField } from './title-field'

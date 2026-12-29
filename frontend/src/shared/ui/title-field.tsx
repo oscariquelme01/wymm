@@ -12,16 +12,19 @@ function fit(field: HTMLTextAreaElement | null) {
 type TitleFieldProps = {
   value: string
   onChange: (value: string) => void
-  /** Enter: confirm the card. `false` when it isn't ready (the field just loses focus). */
-  onConfirm: () => boolean
+  /** Enter, e.g. to confirm. Return `true` to keep focus; otherwise (and by default) the field blurs. */
+  onEnter?: () => boolean
+  onBlur?: () => void
+  placeholder?: string
+  /** Size overrides: 24/30px by default. */
+  className?: string
 }
 
 /**
- * The card's name, edited in place and styled as its heading. One line of text that wraps onto
- * as many lines as it needs: Enter confirms instead of breaking the line, and pasted line breaks
- * become spaces.
+ * A name, edited in place and styled as a heading. One line of text that wraps onto as many lines
+ * as it needs: Enter doesn't break the line, and pasted line breaks become spaces.
  */
-export function TitleField({ value, onChange, onConfirm }: TitleFieldProps) {
+export function TitleField({ value, onChange, onEnter, onBlur, placeholder = 'Name it', className }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
 
   // Browsers with `field-sizing: content` grow the field themselves. Elsewhere, measure it: after
@@ -47,7 +50,7 @@ export function TitleField({ value, onChange, onConfirm }: TitleFieldProps) {
     if (event.key !== 'Enter') return
     event.preventDefault()
     const field = event.currentTarget
-    if (!onConfirm()) field.blur()
+    if (!onEnter?.()) field.blur()
   }
 
   return (
@@ -56,14 +59,16 @@ export function TitleField({ value, onChange, onConfirm }: TitleFieldProps) {
       rows={1}
       aria-label="Name"
       autoComplete="off"
-      placeholder="Name it"
+      placeholder={placeholder}
       value={value}
       onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
       className={cn(
         '-mx-1 min-w-0 flex-1 resize-none overflow-hidden rounded-sm border-b border-transparent bg-transparent px-1 [field-sizing:content]',
         'text-[24px] leading-8 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] outline-none md:text-[30px] md:leading-10',
         'placeholder:text-muted-foreground hover:border-border-input focus:border-foreground',
+        className,
       )}
     />
   )

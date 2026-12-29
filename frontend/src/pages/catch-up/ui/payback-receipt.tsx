@@ -1,6 +1,6 @@
 import { cn } from '@shared/lib/cn'
 import { formatMoney } from '@shared/lib/format-money'
-import { formatDay } from '../lib/format'
+import { formatDay } from '@shared/lib/format-date'
 import type { PaybackCandidate } from '../model/catch-up.schema'
 
 type PaybackReceiptProps = {

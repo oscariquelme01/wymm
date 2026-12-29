@@ -1,10 +1,8 @@
 import { Link } from 'react-router'
+import { accountTitle, sortAccounts, totalBalance, useAccountsStore, type Account } from '@entities/account'
 import { routes } from '@shared/config'
 import { formatMoney } from '@shared/lib/format-money'
 import { LoadError, Skeleton } from '@shared/ui'
-import type { Account } from '../model/account.schema'
-import { accountTitle, sortAccounts, totalBalance } from '../model/account-role'
-import { useAccountsStore } from '../model/accounts.store'
 import { CatchUpBanner } from './catch-up-link'
 
 /** The total across accounts, then each account by role. Phone: a list; tablet and desktop: a grid. */

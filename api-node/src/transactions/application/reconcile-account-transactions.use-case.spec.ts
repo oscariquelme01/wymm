@@ -69,7 +69,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
     expect(second.plan.updates.map((u) => u.reason)).toEqual(['fingerprint'])
     expect(second.inserted).toHaveLength(0)
 
-    const rows = await ctx.transactions.findAll({ accountId })
+    const rows = await ctx.presentTransactions(accountId)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       id: rowId,
@@ -97,7 +97,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
 
     await sync([bizum], at(4.5)) // grace over: deleted
     expect(await ctx.groups.count()).toBe(0)
-    const [left] = await ctx.transactions.findAll({ accountId })
+    const [left] = await ctx.presentTransactions(accountId)
     expect(left.entryReference).toBe('BIZUM')
     expect(left.groupId).toBeNull()
   })
@@ -115,15 +115,15 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
       ],
       T0
     )
-    const rows = await ctx.transactions.findAll({ accountId })
+    const rows = await ctx.presentTransactions(accountId)
     const amountOf = (ref: string) =>
       rows.find((row) => row.entryReference === ref)!.amount
     expect(amountOf('OUT')).toBe(-6.47)
     expect(amountOf('IN')).toBe(13.33)
     expect(
-      (await ctx.transactions.findAll({ accountId, direction: 'in' })).map(
-        (row) => row.entryReference
-      )
+      (await ctx.presentTransactions(accountId))
+        .filter((row) => row.amount > 0)
+        .map((row) => row.entryReference)
     ).toEqual(['IN'])
 
     // A settled amount change keeps the sign, and re-syncing is still a no-op.
@@ -140,7 +140,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
       at(1)
     )
     expect(settled.plan.updates).toHaveLength(1)
-    const after = await ctx.transactions.findAll({ accountId })
+    const after = await ctx.presentTransactions(accountId)
     expect(after.find((row) => row.entryReference === 'OUT')!.amount).toBe(-7.1)
   })
 
@@ -155,7 +155,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
       unchanged: 1,
     })
 
-    const [row] = await ctx.transactions.findAll({ accountId })
+    const [row] = await ctx.presentTransactions(accountId)
     expect(row.date.toISOString().slice(0, 10)).toBe('2026-12-07')
   })
 
@@ -164,7 +164,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
     await categorize(first.inserted[0].transaction.id!)
 
     await sync([], at(1))
-    expect(await ctx.transactions.findAll({ accountId })).toHaveLength(0)
+    expect(await ctx.presentTransactions(accountId)).toHaveLength(0)
     const analyticsRows = await new TypeOrmAnalyticsReadModel(
       ctx.dataSource
     ).findRows({})
@@ -191,7 +191,7 @@ describe('ReconcileAccountTransactionsUseCase (Postgres)', () => {
       'entry_reference',
     ])
 
-    const [row] = await ctx.transactions.findAll({ accountId })
+    const [row] = await ctx.presentTransactions(accountId)
     expect(row.fingerprint).toContain('MC DONALDS COSL')
     expect(row.date.toISOString().slice(0, 10)).toBe('2026-12-07') // moved from booking to value date
   })

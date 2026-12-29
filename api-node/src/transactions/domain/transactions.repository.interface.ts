@@ -4,23 +4,7 @@ import { TransferRow } from './transfer-matching'
 
 export const TRANSACTIONS_REPOSITORY = 'TRANSACTIONS_REPOSITORY'
 
-export type TransactionDirectionFilter = 'in' | 'out'
-
-export type OptionalQueryParams = {
-  startDate?: Date
-  endDate?: Date
-  /** 'in': money in (amount > 0), 'out': money out (amount < 0). */
-  direction?: TransactionDirectionFilter
-  accountId?: string
-  /** Bounds on the absolute amount, e.g. "over €50" in either direction. */
-  minAmount?: number
-  maxAmount?: number
-  categoryId?: string
-}
-
 export interface TransactionsRepository extends BaseRepository<Transaction> {
-  findAll(optionalParams: OptionalQueryParams): Promise<Transaction[]>
-
   /**
    * Every row (any account, grouped or not) with this absolute amount and
    * currency dated in [from, to]: the input of transfer matching.

@@ -218,7 +218,7 @@ describe('SyncAccountsUseCase (Postgres, fake bank)', () => {
       expect(await groupRows()).toEqual([
         { source: 'transfer', systemKey: 'transfers', anchor: 'OUT-1' },
       ])
-      const rows = await ctx.transactions.findAll({})
+      const rows = await ctx.presentTransactions()
       expect(new Set(rows.map((row) => row.groupId)).size).toBe(1)
     })
 

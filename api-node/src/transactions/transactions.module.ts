@@ -5,7 +5,6 @@ import TransactionsSchema from './infrastructure/typeorm-transactions.schema'
 import { TRANSACTIONS_REPOSITORY } from './domain/transactions.repository.interface'
 import { TRANSACTIONS_CATEGORIZATION_REPOSITORY } from './domain/transactions-categorization.repository'
 import { TransactionsController } from './infrastructure/transactions.controller'
-import { GetTransactionsUseCase } from './application/get-transactions.use-case'
 import { UpdateTransactionUseCase } from './application/update-transaction.use-case'
 import { TypeORMTransactionCategorizationRepository } from './infrastructure/typeorm-transactions-categorization.repository'
 import TransactionsCategorizationSchema from './infrastructure/typeorm-transactions-categorization.schema'
@@ -31,7 +30,6 @@ import { TransactionGroupsController } from './infrastructure/transaction-groups
   controllers: [TransactionsController, TransactionGroupsController],
   providers: [
     ReconcileAccountTransactionsUseCase,
-    GetTransactionsUseCase,
     UpdateTransactionUseCase,
     TransactionGroupsService,
     {

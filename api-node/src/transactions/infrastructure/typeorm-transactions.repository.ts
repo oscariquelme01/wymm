@@ -2,87 +2,14 @@ import { TypeORMBaseRepository } from 'src/db/infrastructure/typeorm-base.reposi
 import { APP_MODULES } from 'src/common/app-constants'
 import { Transaction } from '../domain/transaction.entity'
 import { TransferRow } from '../domain/transfer-matching'
-import {
-  TransactionsRepository,
-  OptionalQueryParams,
-} from '../domain/transactions.repository.interface'
-import { Brackets, In, SelectQueryBuilder } from 'typeorm'
+import { TransactionsRepository } from '../domain/transactions.repository.interface'
+import { Brackets, In } from 'typeorm'
 
 export class TypeORMTransactionsRepository
   extends TypeORMBaseRepository<Transaction>
   implements TransactionsRepository
 {
   protected module = APP_MODULES.TRANSACTIONS
-
-  private buildOptionalQueryParams(
-    query: SelectQueryBuilder<Transaction>,
-    optionalParams: OptionalQueryParams
-  ) {
-    // Rows the bank stopped returning are in their grace period: never show or count them.
-    query.andWhere('transaction.missingSince IS NULL')
-
-    if (optionalParams.endDate) {
-      const finalEndDate = new Date(optionalParams.endDate)
-      finalEndDate.setHours(23, 59, 59, 999)
-      query.andWhere('transaction.date <= :endDate', { endDate: finalEndDate })
-    }
-
-    if (optionalParams.startDate) {
-      const finalStartDate = new Date(optionalParams.startDate)
-      finalStartDate.setHours(0, 0, 0, 0)
-      query.andWhere('transaction.date >= :startDate', {
-        startDate: finalStartDate,
-      })
-    }
-
-    if (optionalParams.direction === 'in') {
-      query.andWhere('transaction.amount > 0')
-    } else if (optionalParams.direction === 'out') {
-      query.andWhere('transaction.amount < 0')
-    }
-
-    if (optionalParams.accountId) {
-      query.andWhere('transaction.accountId = :accountId', {
-        accountId: optionalParams.accountId,
-      })
-    }
-
-    if (optionalParams.minAmount !== undefined) {
-      query.andWhere('ABS(transaction.amount) >= :minAmount', {
-        minAmount: optionalParams.minAmount,
-      })
-    }
-
-    if (optionalParams.maxAmount !== undefined) {
-      query.andWhere('ABS(transaction.amount) <= :maxAmount', {
-        maxAmount: optionalParams.maxAmount,
-      })
-    }
-
-    if (optionalParams.categoryId) {
-      query.andWhere('categorization.categoryId = :categoryId', {
-        categoryId: optionalParams.categoryId,
-      })
-    }
-  }
-
-  async findAll(
-    optionalQueryParams: OptionalQueryParams
-  ): Promise<Array<Transaction>> {
-    const query = this.repository()
-      .createQueryBuilder('transaction')
-      .leftJoinAndSelect('transaction.account', 'account')
-      .leftJoinAndSelect(
-        'transaction.transactionCategorization',
-        'categorization'
-      )
-      .leftJoinAndSelect('categorization.category', 'category')
-      .leftJoinAndSelect('transaction.group', 'group')
-
-    this.buildOptionalQueryParams(query, optionalQueryParams)
-
-    return await query.getMany()
-  }
 
   async findTransferPool(options: {
     absoluteAmount: number

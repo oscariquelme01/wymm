@@ -107,6 +107,24 @@ export class TestContext {
     })
   }
 
+  /** Rows the bank still reports (not missing), with categorization and group loaded. */
+  presentTransactions(accountId?: string): Promise<Transaction[]> {
+    const query = this._dataSource
+      .getRepository<Transaction>('transactions')
+      .createQueryBuilder('transaction')
+      .leftJoinAndSelect(
+        'transaction.transactionCategorization',
+        'categorization'
+      )
+      .leftJoinAndSelect('categorization.category', 'category')
+      .leftJoinAndSelect('transaction.group', 'group')
+      .where('transaction.missingSince IS NULL')
+    if (accountId) {
+      query.andWhere('transaction.accountId = :accountId', { accountId })
+    }
+    return query.getMany()
+  }
+
   async seedTransaction(
     accountId: string,
     overrides: DeepPartial<Transaction> = {}

@@ -68,7 +68,7 @@ describe('TransactionGroupsService (Postgres)', () => {
     })
     expect(group.transactionIds).toEqual([dinner, ...bizums].sort())
 
-    const listed = await ctx.transactions.findAll({})
+    const listed = await ctx.presentTransactions()
     expect(listed.find((row) => row.id === bizums[0])!.group?.name).toBe(
       'Pizza Real'
     )

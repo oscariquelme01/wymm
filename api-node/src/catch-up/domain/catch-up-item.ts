@@ -1,5 +1,5 @@
 import { AccountRole } from 'src/accounts/domain/account.entity'
-import { effectiveAnchor } from 'src/transactions/domain/transaction-group.entity'
+import { collapseGroups } from 'src/transactions/domain/transaction-group.entity'
 import { SuggestionConfidence } from './transaction-suggestion.entity'
 
 /**
@@ -64,8 +64,6 @@ export type PaybackCandidate = {
   paybacks: number
 }
 
-const toCents = (amount: number) => Math.round(amount * 100)
-
 const byDateThenId = (
   a: { date: string; id: string },
   b: { date: string; id: string }
@@ -73,59 +71,43 @@ const byDateThenId = (
 
 /** Turns queue rows into items: one per ungrouped row, one per group. Oldest first. */
 export function buildCatchUpItems(rows: QueueRow[]): CatchUpItem[] {
-  const items: CatchUpItem[] = []
-  const groups = new Map<string, QueueRow[]>()
-
-  for (const row of rows) {
-    if (!row.group) {
-      items.push({
-        id: row.id,
-        kind: 'transaction',
-        date: row.date,
-        amount: row.amount,
-        description: row.description,
-        name: row.name,
-        account: row.account,
-        members: [],
-        proposal: row.proposal,
-      })
-      continue
-    }
-    groups.set(row.group.id, [...(groups.get(row.group.id) ?? []), row])
-  }
-
-  for (const [groupId, members] of groups) {
-    const group = members[0].group!
-    const anchor = effectiveAnchor(
-      group.anchorTransactionId,
-      members.map((member) => ({
-        ...member,
-        date: new Date(`${member.date}T00:00:00Z`),
-        row: member,
-      }))
-    )!.row
-    items.push({
-      id: groupId,
-      kind: 'group',
-      date: anchor.date,
-      amount:
-        members.reduce((sum, member) => sum + toCents(member.amount), 0) / 100,
-      description: anchor.description,
-      name: group.name,
-      account: anchor.account,
-      members: [...members]
-        .sort(byDateThenId)
-        .map(({ id, date, amount, description, name }) => ({
-          id,
-          date,
-          amount,
-          description,
-          name,
-        })),
-      proposal: null,
+  return collapseGroups(rows, (row) => row.group)
+    .map((unit): CatchUpItem => {
+      if (unit.kind === 'transaction') {
+        const { row } = unit
+        return {
+          id: row.id,
+          kind: 'transaction',
+          date: row.date,
+          amount: row.amount,
+          description: row.description,
+          name: row.name,
+          account: row.account,
+          members: [],
+          proposal: row.proposal,
+        }
+      }
+      return {
+        id: unit.id,
+        kind: 'group',
+        date: unit.anchor.date,
+        amount: unit.amount,
+        description: unit.anchor.description,
+        name: unit.anchor.group!.name,
+        account: unit.anchor.account,
+        members: unit.members.map(
+          ({ id, date, amount, description, name }) => ({
+            id,
+            date,
+            amount,
+            description,
+            name,
+          })
+        ),
+        proposal: null,
+      }
     })
-  }
-  return items.sort(byDateThenId)
+    .sort(byDateThenId)
 }
 
 export type ResolveInput = {

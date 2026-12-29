@@ -47,9 +47,9 @@ it('the whole application boots and maps its routes', async () => {
     const routes = (express.router ?? express._router)!.stack.flatMap(
       (layer) => (layer.route ? [layer.route.path] : [])
     )
+    expect(routes).not.toContain('/transactions') // listing moved to /activity
     expect(routes).toEqual(
       expect.arrayContaining([
-        '/transactions',
         '/transactions/:id',
         '/groups',
         '/groups/:id',
@@ -58,6 +58,8 @@ it('the whole application boots and maps its routes', async () => {
         '/accounts/:id',
         '/analytics/summary',
         '/analytics/timeseries',
+        '/activity',
+        '/activity/:id',
         '/catch-up',
         '/catch-up/count',
         '/catch-up/:id/payback-candidates',
